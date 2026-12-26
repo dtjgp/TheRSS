@@ -43,10 +43,10 @@
     "smoke:appkit": "npm run build --silent && node scripts/smoke-native-appkit.mjs && node scripts/smoke-appkit-controls.mjs"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@modelcontextprotocol/sdk": "^1.32.3",
     "better-sqlite3": "^13.2.0",
     "fast-xml-parser": "^5.12.1",
-    "lucide-react": "^1.75.0",
+    "lucide-react": "^1.96.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "zod": "^4.5.4"
