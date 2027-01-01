@@ -175,7 +175,8 @@ describe('the installation over an earlier version', () => {
         'was replaced',
         'replaced',
         async (source, destination) => {
-          await rm(destination)
+          // The first file stays, because Linux gives the number of a deleted file to the next one.
+          await rename(destination, `${destination}.first`)
           copyRows(source, destination)
           await chmod(destination, 0o600)
         }

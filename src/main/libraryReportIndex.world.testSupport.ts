@@ -38,6 +38,19 @@ export const DATES = {
 /** Every start reads these again, whatever it knows. */
 export const RECENT = 5
 const MAX_TURNS = 20_000
+const MAX_MILLISECONDS = 10_000
+/**
+ * Fails when something does not end. The turns alone do not show this: a fast event loop makes
+ * all of them in less than 0.1 seconds, before the disk has answered.
+ */
+function endless(message: string): () => void {
+  const since = performance.now()
+  let turns = 0
+  return () => {
+    turns += 1
+    if (turns > MAX_TURNS && performance.now() - since > MAX_MILLISECONDS) throw new Error(message)
+  }
+}
 /** The number of the read that the present work belongs to. */
 const started = new AsyncLocalStorage<number>()
 export type Name = 'east' | 'west'
@@ -321,8 +334,9 @@ export class ReportWorld {
     let isDone = false
     const watched = work.finally(() => (isDone = true))
     watched.catch(() => undefined)
-    for (let turn = 0; !isDone; turn += 1) {
-      if (turn > MAX_TURNS) throw new Error('This never ends')
+    const check = endless('This never ends')
+    while (!isDone) {
+      check()
       this.answerOne()
       await new Promise((next) => setImmediate(next))
     }
@@ -356,8 +370,9 @@ export class ReportWorld {
   /** Nothing waits and nothing runs. */
   async calm(): Promise<void> {
     this.isCalm = true
-    for (let turn = 0; this.pages.size > 0 || this.late.length > 0; turn += 1) {
-      if (turn > MAX_TURNS) throw new Error('The pages never end')
+    const check = endless('The pages never end')
+    while (this.pages.size > 0 || this.late.length > 0) {
+      check()
       this.answerOne()
       await new Promise((next) => setImmediate(next))
     }
