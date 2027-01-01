@@ -1,5 +1,3 @@
-import type { NativeGlassApi } from './nativeGlass'
-import type { InterestProfile } from '../core/interests/interestProfile'
 import type { DiscoverPersonalizationSettings } from './personalization'
 import type { DiscoverSourcePreference } from './discoverSourcePreference'
 import type {
@@ -7,9 +5,7 @@ import type {
   AnalysisArtifactState,
   AnalysisRunner,
   LocalAgentStatus,
-  ModelProviderInput,
-  ModelProviderSummary,
-  ProviderConnectionResult
+  ModelProviderSummary
 } from './models'
 import type {
   DiscoverCancellationReceipt,
@@ -18,28 +14,29 @@ import type {
   DiscoverSnapshot,
   DiscoverSource
 } from './discover'
-import type { AnalyticsSnapshot } from './analytics'
 import type { AppCommand } from './ipc'
-import type { SystemAccentName } from './appearance'
-import type { ContextMenuOutcome, ContextMenuTarget } from './contextMenu'
 import type { DiscoveryItemKind, DiscoverySource } from './discovery'
 import type { LlmWikiPromotionPreview, LlmWikiPromotionReceipt } from './llmWikiPromotion'
 import type { LlmWikiInboxPreview, LlmWikiInboxReceipt } from './llmWikiInbox'
-import type { LocalSearchResponse, LocalSearchScope } from './localSearch'
+import type { DiscoverSessionSummary, LocalPaperLookup } from './discoverHistory'
+import type { ShareLinkRequest } from './shareLink'
 import type { LocalResearchRecord, LocalResearchTarget } from './localResearch'
+import type { LlmWikiBatchStatusRequest, LlmWikiBatchStatusResponse } from './llmWikiLibrary'
+import type { LibraryApi } from './library'
+import type { LlmWikiFolderChoice } from './llmWikiSettings'
 import type {
-  LlmWikiBatchStatusRequest,
-  LlmWikiBatchStatusResponse,
-  LlmWikiLibraryStatus,
-  LlmWikiStatusRequest
-} from './llmWikiLibrary'
-import type { LlmWikiFolderChoice, LlmWikiVaultDiagnostics } from './llmWikiSettings'
-import type { LlmWikiDailyOpenRequest, LlmWikiDailySnapshot } from './llmWikiDaily'
+  ReaderConfigSnapshot,
+  ReaderObsidianOpenRequest,
+  ReaderReportEnvelope,
+  ReaderReportRequest,
+  ReaderSettings
+} from './readerWorkspace'
 import type {
   SavedSourceUpdateCandidate,
   SavedSourceUpdateRequest,
   SavedSourceUpdateResult
 } from './savedSourceUpdate'
+import type { UnifiedApi } from './unifiedSettings'
 
 export type SourceHealth = 'idle' | 'refreshing' | 'healthy' | 'no_results' | 'partial' | 'failed'
 export type TriageState = 'new' | 'viewed' | 'saved' | 'dismissed'
@@ -50,6 +47,12 @@ export interface SourceHealthDetail {
   readonly errorMessage: string | null
   readonly context?: 'discover' | 'source'
 }
+
+/** The last known state of every source. Each error text is redacted and at most 300 characters. */
+export type SourceHealthDetails = Readonly<
+  Record<'arxiv' | 'github', SourceHealthDetail> &
+    Partial<Record<DiscoverySource, SourceHealthDetail>>
+>
 
 export interface DashboardItem {
   readonly id: string
@@ -82,6 +85,7 @@ export interface SourceContentSnapshot {
   readonly items: readonly SourceContentItem[]
 }
 
+/** What earlier versions showed. Only the storage and its tests read it. */
 export interface DashboardSnapshot {
   readonly date: string
   readonly profileName: string | null
@@ -89,10 +93,7 @@ export interface DashboardSnapshot {
   readonly sourceHealth: Readonly<
     Record<'arxiv' | 'github', SourceHealth> & Partial<Record<DiscoverySource, SourceHealth>>
   >
-  readonly sourceHealthDetails: Readonly<
-    Record<'arxiv' | 'github', SourceHealthDetail> &
-      Partial<Record<DiscoverySource, SourceHealthDetail>>
-  >
+  readonly sourceHealthDetails: SourceHealthDetails
   readonly counts: {
     readonly total: number
     readonly arxiv: number
@@ -106,19 +107,12 @@ export interface DashboardSnapshot {
 }
 
 export interface TheRSSApi {
-  readonly nativeGlass?: NativeGlassApi
+  readonly library: LibraryApi
+  readonly unified: UnifiedApi
   onAppCommand(listener: (command: AppCommand) => void): () => void
-  showContextMenu(target: ContextMenuTarget): Promise<ContextMenuOutcome>
-  getSystemAccent(): Promise<SystemAccentName | null>
-  onSystemAccentChange(listener: (accent: SystemAccentName | null) => void): () => void
-  getDashboard(): Promise<DashboardSnapshot>
+  getSourceHealth(): Promise<SourceHealthDetails>
   getSourceContent(source: DiscoverySource): Promise<SourceContentSnapshot>
   refreshSourceContent(source: DiscoverySource): Promise<SourceContentSnapshot>
-  getInterestProfile(): Promise<InterestProfile | null>
-  saveInterestProfile(profile: InterestProfile): Promise<DashboardSnapshot>
-  refresh(): Promise<DashboardSnapshot>
-  /** An omitted scope searches all local record kinds within their bounded limits. */
-  searchLocal(query: string, scope?: LocalSearchScope): Promise<LocalSearchResponse>
   getLocalResearch(target: LocalResearchTarget): Promise<LocalResearchRecord | null>
   onDiscoverProgress(listener: (progress: DiscoverRunProgress) => void): () => void
   searchDiscover(request: DiscoverSearchRequest, runId: string): Promise<DiscoverSnapshot>
@@ -129,20 +123,12 @@ export interface TheRSSApi {
   ): Promise<DiscoverSnapshot>
   cancelDiscover(runId: string): Promise<DiscoverCancellationReceipt>
   getLatestDiscover(): Promise<DiscoverSnapshot | null>
-  getAnalytics(): Promise<AnalyticsSnapshot>
-  saveDiscoverResult(sessionId: string, itemId: string): Promise<DashboardSnapshot>
-  setTriageState(id: string, state: TriageState): Promise<DashboardSnapshot>
   getSavedSourceUpdate(id: string): Promise<SavedSourceUpdateCandidate | null>
   applySavedSourceUpdate(request: SavedSourceUpdateRequest): Promise<SavedSourceUpdateResult>
   getModelProvider(): Promise<ModelProviderSummary | null>
-  saveModelProvider(input: ModelProviderInput): Promise<ModelProviderSummary>
-  testModelProvider(input: ModelProviderInput): Promise<ProviderConnectionResult>
-  clearModelProviderCredential(): Promise<ModelProviderSummary>
-  setSettingsDirty(isDirty: boolean): void
-  confirmDiscardSettings(): Promise<boolean>
   getDiscoverPersonalizationSettings(): Promise<DiscoverPersonalizationSettings | null>
   saveDiscoverPersonalizationPrompt(prompt: string): Promise<DiscoverPersonalizationSettings>
-  /** The default sources new Discover searches start from (local SQLite, shared by both routes). */
+  /** The default sources new Discover searches start from (local SQLite). */
   getDiscoverSourcePreference(): Promise<DiscoverSourcePreference>
   /** Saves 1–22 unique current sources; it starts no search. */
   saveDiscoverSourcePreference(
@@ -161,16 +147,23 @@ export interface TheRSSApi {
   confirmLlmWikiPromotion(previewId: string): Promise<LlmWikiPromotionReceipt>
   cancelLlmWikiPromotion(previewId: string): Promise<LlmWikiPromotionReceipt>
   getLatestLlmWikiPromotion(itemId: string): Promise<LlmWikiPromotionReceipt | null>
+  /** The latest session of each of the last five questions, newest first. */
+  getRecentDiscover?(): Promise<readonly DiscoverSessionSummary[]>
+  /** Finds an arXiv paper by identifier among stored items and Discover results. */
+  findLocalPaper?(arxivId: string): Promise<LocalPaperLookup>
+  /** Opens the system share menu. `shown` does not mean that the link was shared. */
+  shareLink?(request: ShareLinkRequest): Promise<{ readonly shown: boolean }>
   previewLlmWikiInboxCapture?(itemId: string, sessionId?: string): Promise<LlmWikiInboxPreview>
   confirmLlmWikiInboxCapture?(previewId: string): Promise<LlmWikiInboxReceipt>
   cancelLlmWikiInboxCapture?(previewId: string): Promise<LlmWikiInboxReceipt>
   getLatestLlmWikiInboxCapture?(itemId: string): Promise<LlmWikiInboxReceipt | null>
-  getLlmWikiStatus(request: LlmWikiStatusRequest): Promise<LlmWikiLibraryStatus>
   getLlmWikiStatuses?(request: LlmWikiBatchStatusRequest): Promise<LlmWikiBatchStatusResponse>
   openLlmWikiNote(arxivId: string): Promise<{ opened: true }>
-  getLlmWikiSettings?(): Promise<LlmWikiVaultDiagnostics>
-  saveLlmWikiVaultPath?(vaultPath: string | null): Promise<LlmWikiVaultDiagnostics>
   chooseLlmWikiVaultFolder?(): Promise<LlmWikiFolderChoice>
-  getLlmWikiDaily(): Promise<LlmWikiDailySnapshot>
-  openLlmWikiDaily(request: LlmWikiDailyOpenRequest): Promise<{ opened: true }>
+  getReaderConfig?(): Promise<ReaderConfigSnapshot>
+  saveReaderSettings?(settings: ReaderSettings): Promise<ReaderConfigSnapshot>
+  confirmReaderRoot?(token: string): Promise<ReaderConfigSnapshot>
+  chooseReaderFolder?(): Promise<LlmWikiFolderChoice>
+  readReaderReport?(request: ReaderReportRequest): Promise<ReaderReportEnvelope>
+  openReaderInObsidian?(request: ReaderObsidianOpenRequest): Promise<{ opened: true }>
 }

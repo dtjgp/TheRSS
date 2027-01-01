@@ -1,0 +1,64 @@
+/* Values from section 2 of docs/UNIFIED_UI_SPEC.md. Components use these variables only. */
+:root {
+  color-scheme: light dark;
+
+  --tr-font: 'App UI Sans', 'PingFang SC', system-ui, sans-serif;
+  --tr-font-math: 'STIX Two Math', 'PingFang SC', math, serif;
+
+  --tr-bg: #f8fafd;
+  --tr-surface: #ffffff;
+  --tr-field: #e9eef6;
+  --tr-hover: rgba(31, 31, 31, 0.07);
+  --tr-sel: #d3e3fd;
+  --tr-on-sel: #041e49;
+  --tr-text-1: #1f1f1f;
+  --tr-text-2: #444746;
+  --tr-text-3: #5f6368;
+  --tr-line: #e1e3e1;
+  --tr-border: #c4c7c5;
+  --tr-accent: #0b57d0;
+  --tr-on-accent: #ffffff;
+  --tr-star: #e37400;
+  --tr-star-on-fill: #b06000;
+  --tr-error: #b3261e;
+  --tr-menu: #ffffff;
+  --tr-snack: #303030;
+  --tr-on-snack: #f2f2f2;
+  --tr-snack-action: #a8c7fa;
+  --tr-chart: #1a73e8;
+  --tr-shadow: 0 1px 3px rgba(0, 0, 0, 0.2), 0 4px 12px rgba(0, 0, 0, 0.12);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --tr-bg: #131314;
+    --tr-surface: #1e1f20;
+    --tr-field: #282a2c;
+    --tr-hover: rgba(227, 227, 227, 0.09);
+    --tr-sel: #004a77;
+    --tr-on-sel: #c2e7ff;
+    --tr-text-1: #e3e3e3;
+    --tr-text-2: #c4c7c5;
+    --tr-text-3: #a4a8a6;
+    --tr-line: #37393b;
+    --tr-border: #5c5f5e;
+    --tr-accent: #a8c7fa;
+    --tr-on-accent: #062e6f;
+    --tr-star: #fdd663;
+    --tr-star-on-fill: #fdd663;
+    --tr-error: #f2b8b5;
+    --tr-menu: #282a2c;
+    --tr-snack: #e3e3e3;
+    --tr-on-snack: #1f1f1f;
+    --tr-snack-action: #0b57d0;
+    --tr-chart: #8ab4f8;
+    --tr-shadow: 0 1px 3px rgba(0, 0, 0, 0.5), 0 4px 12px rgba(0, 0, 0, 0.4);
+  }
+}
+
+@media (prefers-contrast: more) {
+  :root {
+    --tr-border: var(--tr-text-3);
+    --tr-line: var(--tr-text-3);
+  }
+}

@@ -4,8 +4,7 @@ import {
   discoverySourceFromCatalogId,
   isDiscoverySource,
   sourceCatalogId,
-  sourceDisplayName,
-  sourceStyleToken
+  sourceDisplayName
 } from './sourceIdentity'
 
 describe('source identity', () => {
@@ -20,7 +19,6 @@ describe('source identity', () => {
     expect(sourceDisplayName('arxiv')).toBe('arXiv')
     expect(sourceDisplayName('github')).toBe('GitHub')
     expect(sourceDisplayName('folo:64')).toBe('Huggingface')
-    expect(sourceStyleToken('folo:64')).toBe('source-64')
   })
 
   it('accepts only known active ingestion identities', () => {

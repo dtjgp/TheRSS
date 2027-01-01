@@ -1,0 +1,46 @@
+/* A long period breaks inside itself; the two steps stay at its right. */
+.tr-weekly-title {
+  flex-wrap: nowrap;
+}
+
+.tr-weekly-steps {
+  display: flex;
+  flex: none;
+  gap: 4px;
+}
+
+.tr-weekly-group {
+  padding: 18px 24px 6px;
+  color: var(--tr-text-2);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.tr-weekly-group + .tr-rows > .tr-row:first-child {
+  border-top: 0;
+}
+
+/* All text on the selection has its color; the line keeps the source visible as a control. */
+.tr-row--selected .tr-row-meta .tr-link {
+  color: inherit;
+  text-decoration: underline;
+}
+
+/* The sentence before it ends with a wide mark, and on a line of its own it starts at the left. */
+.tr-notice .tr-weekly-toggle {
+  margin-left: 0;
+}
+
+/* The text of the service, with its own lines and spaces. */
+.tr-weekly-reason {
+  display: block;
+  margin-top: 6px;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+@media (max-width: 560px) {
+  .tr-weekly-group {
+    padding-left: 16px;
+  }
+}

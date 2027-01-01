@@ -1,15 +1,19 @@
+import type { LibraryApi } from './library'
+import type { UnifiedCall } from './unifiedSettings'
+
 export const APP_COMMANDS = [
   'open-settings',
   'open-local-search',
   'show-saved',
   'show-discover',
   'show-analytics',
-  'show-sources',
-  'toggle-sidebar',
   'save-selected',
   'dismiss-selected',
   'analyze-selected',
   'undo-triage',
+  'show-today',
+  'show-weekly',
+  'undo',
   'open-help'
 ] as const
 
@@ -20,39 +24,22 @@ export function isAppCommand(value: unknown): value is AppCommand {
 }
 
 export const IPC_CHANNELS = {
-  nativeGlassStatus: 'native-glass:status',
-  nativeGlassPresent: 'native-glass:present',
-  nativeGlassFocus: 'native-glass:focus',
-  nativeGlassRelease: 'native-glass:release',
-  nativeGlassEvent: 'native-glass:event',
   appCommand: 'app:command',
-  showContextMenu: 'menu:show-context',
-  getSystemAccent: 'appearance:get-system-accent',
-  systemAccentChanged: 'appearance:system-accent-changed',
-  getDashboard: 'dashboard:get',
+  shareLink: 'menu:share-link',
+  getSourceHealth: 'sources:get-health',
   getSourceContent: 'sources:get-content',
   refreshSourceContent: 'sources:refresh-content',
-  refresh: 'dashboard:refresh',
-  searchLocal: 'search:local',
   getLocalResearch: 'search:get-local-research',
+  findLocalPaper: 'search:find-paper',
   searchDiscover: 'discover:search',
   retryDiscover: 'discover:retry',
   cancelDiscover: 'discover:cancel',
   discoverProgress: 'discover:progress',
   getLatestDiscover: 'discover:get-latest',
-  getAnalytics: 'analytics:get',
-  saveDiscoverResult: 'discover:save-result',
-  getInterestProfile: 'interests:get',
-  saveInterestProfile: 'interests:save',
-  setTriageState: 'triage:set',
+  getRecentDiscover: 'discover:get-recent',
   getSavedSourceUpdate: 'saved:get-source-update',
   applySavedSourceUpdate: 'saved:apply-source-update',
   getModelProvider: 'models:get-provider',
-  saveModelProvider: 'models:save-provider',
-  testModelProvider: 'models:test-provider',
-  clearModelProviderCredential: 'models:clear-provider-credential',
-  setSettingsDirty: 'settings:set-dirty',
-  confirmDiscardSettings: 'settings:confirm-discard',
   getDiscoverPersonalizationSettings: 'models:get-discover-personalization',
   saveDiscoverPersonalizationPrompt: 'models:save-discover-personalization',
   getDiscoverSourcePreference: 'discover:get-source-preference',
@@ -70,12 +57,44 @@ export const IPC_CHANNELS = {
   confirmLlmWikiInboxCapture: 'llm-wiki-inbox:confirm',
   cancelLlmWikiInboxCapture: 'llm-wiki-inbox:cancel',
   getLatestLlmWikiInboxCapture: 'llm-wiki-inbox:get-latest',
-  getLlmWikiStatus: 'llm-wiki-library:status',
   getLlmWikiStatuses: 'llm-wiki-library:status-batch',
   openLlmWikiNote: 'llm-wiki-library:open',
-  getLlmWikiSettings: 'llm-wiki-settings:get',
-  saveLlmWikiVaultPath: 'llm-wiki-settings:save-path',
   chooseLlmWikiVaultFolder: 'llm-wiki-settings:choose-folder',
-  getLlmWikiDaily: 'llm-wiki-daily:get',
-  openLlmWikiDaily: 'llm-wiki-daily:open'
+  getReaderConfig: 'reader:get-config',
+  saveReaderSettings: 'reader:save-settings',
+  confirmReaderRoot: 'reader:confirm-root',
+  chooseReaderFolder: 'reader:choose-folder',
+  readReaderReport: 'reader:read-report',
+  openReaderInObsidian: 'reader:open-in-obsidian'
 } as const
+
+/** One channel for each method of `TheRSSApi.library`. */
+export const LIBRARY_CHANNELS = {
+  open: 'library:open',
+  states: 'library:states',
+  list: 'library:list',
+  work: 'library:work',
+  projects: 'library:projects',
+  search: 'library:search',
+  retryIndex: 'library:retry-index',
+  change: 'library:change',
+  undo: 'library:undo',
+  fetchPaperInfo: 'library:fetch-paper-info'
+} as const satisfies Record<keyof LibraryApi, string>
+
+/**
+ * `leave` goes to the page and `answerLeave` comes back; every other one is a method of
+ * `TheRSSApi.unified`.
+ */
+export const UNIFIED_CHANNELS = {
+  getEnvironment: 'unified:get-environment',
+  savePreference: 'unified:save-preference',
+  getStatistics: 'unified:get-statistics',
+  saveProvider: 'unified:save-provider',
+  testProvider: 'unified:test-provider',
+  clearProviderKey: 'unified:clear-provider-key',
+  getWiki: 'unified:get-wiki',
+  saveWikiPath: 'unified:save-wiki-path',
+  leave: 'unified:leave',
+  answerLeave: 'unified:answer-leave'
+} as const satisfies Record<UnifiedCall | 'leave' | 'answerLeave', string>

@@ -1,0 +1,68 @@
+/* The library page and its list. The rows are in list.css, which every list uses. */
+.tr-library-header .tr-tabs {
+  margin: 8px 0 0;
+}
+
+/* Beside an open paper the four English names need the whole column. */
+.tr-main--split .tr-library-header .tr-tabs:lang(en) {
+  gap: 0;
+}
+
+.tr-main--split .tr-library-header .tr-tabs button:lang(en) {
+  padding: 0 7px;
+}
+
+.tr-main--split .tr-library-header .tr-tabs button[aria-selected='true']:lang(en)::after {
+  right: 5px;
+  left: 5px;
+}
+
+.tr-work-filters {
+  flex: none;
+}
+
+.tr-work-choices {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
+  padding: 12px 24px;
+}
+
+.tr-page-header--plain + .tr-work-filters .tr-work-choices {
+  padding-top: 0;
+}
+
+.tr-work-choices .tr-chips {
+  padding: 0;
+}
+
+/* The page keeps the place of the rows itself; see ListPlace. */
+.tr-work-scroll {
+  position: relative;
+  overflow-anchor: none;
+}
+
+/* The key of a work without a title can be long, and all of it is needed. */
+.tr-work-scroll .tr-row-meta {
+  overflow-wrap: anywhere;
+}
+
+.tr-main--split .tr-work-choices {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* A scrolling line clips its content; the extra space keeps the focus outline whole. */
+.tr-main--split .tr-work-choices .tr-chips {
+  margin: -4px;
+  padding: 4px;
+}
+
+@media (max-width: 560px) {
+  .tr-work-choices,
+  .tr-work-scroll .tr-list-end {
+    padding-right: 16px;
+    padding-left: 16px;
+  }
+}

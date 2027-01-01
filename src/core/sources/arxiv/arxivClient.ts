@@ -3,7 +3,8 @@ import { z } from 'zod'
 import type { ArxivInterest } from '../../interests/interestProfile'
 import { readBoundedText } from '../../security/boundedResponse'
 import type { DiscoveryItem } from '../../../shared/discovery'
-import { buildArxivQueryUrl, buildArxivRecentQueryUrl } from './arxivQuery'
+import { arxivWorkId } from '../../../shared/library'
+import { buildArxivIdUrl, buildArxivQueryUrl, buildArxivRecentQueryUrl } from './arxivQuery'
 import { RequestPacer, sourceDelay } from './requestPacer'
 
 const ARXIV_USER_AGENT = 'TheRSS (local academic discovery; https://github.com/dtjgp/TheRSS)'
@@ -20,6 +21,17 @@ interface FetchArxivOptions {
   readonly now?: Date
   readonly signal?: AbortSignal
 }
+
+/** The message names the status only, never the body. */
+class ArxivStatusError extends Error {
+  constructor(readonly status: number) {
+    super(`arXiv request failed with status ${status}`)
+  }
+}
+
+export type ArxivPaperLookup =
+  | { readonly status: 'found'; readonly item: DiscoveryItem }
+  | { readonly status: 'missing' | 'limited' | 'failed' }
 
 const parsedItemSchema = z
   .object({
@@ -158,7 +170,33 @@ function retryAfterDelay(response: Response): number | undefined {
   return undefined
 }
 
-async function fetchArxivUrl(url: string, options: FetchArxivOptions): Promise<DiscoveryItem[]> {
+/**
+ * Looks up one paper by its identifier. One request without a repeat, and no redirect: the answer
+ * comes from the address that was asked. The reason of a failure does not leave this function.
+ */
+export async function fetchArxivPaper(
+  arxivId: string,
+  options: Pick<FetchArxivOptions, 'fetcher' | 'maxResponseBytes' | 'timeoutMs' | 'signal'> = {}
+): Promise<ArxivPaperLookup> {
+  try {
+    const url = buildArxivIdUrl(arxivId)
+    const items = await fetchArxivUrl(url, { ...options, maxAttempts: 1 }, { redirect: 'error' })
+    const [item] = items
+    if (!item) return { status: 'missing' }
+    const isAnswer =
+      items.length === 1 && arxivWorkId(item.externalId) === arxivId && item.summary !== ''
+    return isAnswer ? { status: 'found', item } : { status: 'failed' }
+  } catch (error) {
+    const isLimited = error instanceof ArxivStatusError && error.status === 429
+    return { status: isLimited ? 'limited' : 'failed' }
+  }
+}
+
+async function fetchArxivUrl(
+  url: string,
+  options: FetchArxivOptions,
+  init: Pick<RequestInit, 'redirect'> = {}
+): Promise<DiscoveryItem[]> {
   const fetcher = options.fetcher ?? fetch
   const maxAttempts = options.maxAttempts ?? 3
   const sleep = options.sleep ?? ((milliseconds) => sourceDelay(milliseconds, options.signal))
@@ -171,6 +209,7 @@ async function fetchArxivUrl(url: string, options: FetchArxivOptions): Promise<D
       const signal = options.signal ? AbortSignal.any([options.signal, timeout]) : timeout
       try {
         const response = await fetcher(url, {
+          ...init,
           headers: {
             Accept: 'application/atom+xml',
             'User-Agent': ARXIV_USER_AGENT
@@ -206,8 +245,7 @@ async function fetchArxivUrl(url: string, options: FetchArxivOptions): Promise<D
         : await realRequests.run(request, options.signal)
       options.signal?.throwIfAborted()
       if ('items' in result) return result.items
-      if (!result.retryable || attempt === maxAttempts)
-        throw new Error(`arXiv request failed with status ${result.status}`)
+      if (!result.retryable || attempt === maxAttempts) throw new ArxivStatusError(result.status)
       delay = result.delay
     } catch (error) {
       options.signal?.throwIfAborted()

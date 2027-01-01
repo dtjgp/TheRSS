@@ -1,6 +1,7 @@
 import type Database from 'better-sqlite3'
-import type { DashboardSnapshot, SourceHealth } from '../../shared/api'
+import type { SourceHealth, SourceHealthDetails } from '../../shared/api'
 import type { DiscoverySource } from '../../shared/discovery'
+import { redactSourceError, STORED_ERROR_LIMIT } from '../security/redactSourceError'
 import { ACTIVE_TODAY_SOURCE_IDS } from '../../shared/sourceIdentity'
 
 export interface SourceRunRow {
@@ -20,19 +21,20 @@ interface SearchObservation {
 
 function boundedSourceError(value: string | null): string | null {
   return value
-    ? value
-        .replaceAll(/\b(?:hf|ghp|github_pat)_[A-Za-z0-9_-]+\b/gu, '[redacted credential]')
-        .replaceAll(/\/(?:Users|home)\/[^\s:]+/gu, '[local path]')
-        .replaceAll(/\s+/gu, ' ')
-        .trim()
-        .slice(0, 300)
+    ? redactSourceError(value, STORED_ERROR_LIMIT).replaceAll(/\s+/gu, ' ').trim().slice(0, 300)
     : null
 }
 
+/** The last run of each source. */
+export const readSourceRuns = (database: Database.Database): readonly SourceRunRow[] =>
+  database
+    .prepare('SELECT source, status, completed_at, error_message, result_count FROM source_run')
+    .all() as SourceRunRow[]
+
 export function readSourceHealthDetails(
   database: Database.Database,
-  sourceRuns: readonly SourceRunRow[]
-): DashboardSnapshot['sourceHealthDetails'] {
+  sourceRuns: readonly SourceRunRow[] = readSourceRuns(database)
+): SourceHealthDetails {
   // Search timestamps are the stored session time, not invented per-source completion times.
   // Canceled and unselected sources say nothing about availability; retain their last observation.
   const searches = database
@@ -81,5 +83,5 @@ export function readSourceHealthDetails(
         ]
       return [source, { status: 'idle', observedAt: null, errorMessage: null }]
     })
-  ) as DashboardSnapshot['sourceHealthDetails']
+  ) as SourceHealthDetails
 }

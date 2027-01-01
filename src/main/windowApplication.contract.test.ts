@@ -1,5 +1,5 @@
-import { randomUUID } from 'node:crypto'
 import { describe, expect, it, vi } from 'vitest'
+import { createConfirmedWrites } from './confirmedWrites'
 import {
   WindowApplication,
   type ApplicationServices,
@@ -7,40 +7,35 @@ import {
 } from './windowApplication'
 
 function fixture() {
-  const dashboard = { marker: 'dashboard' }
   const item = 'arxiv:2609.00001',
     session = 'session-1',
     preview = 'a0000000-0000-4000-8000-000000000001'
   const snapshot = { id: session }
   const repository = {
-    getDashboardSnapshot: vi.fn(() => dashboard),
+    getSourceHealth: vi.fn(() => ({ arxiv: { status: 'healthy' } })),
     getSourceContentSnapshot: vi.fn(() => ({ source: 'arxiv' })),
-    getInterestProfile: vi.fn(() => null),
-    saveInterestProfile: vi.fn(),
-    searchLocal: vi.fn(() => ({ results: [] })),
     getDiscoveryItem: vi.fn(),
     getDiscoverSnapshot: vi.fn(),
     getLatestDiscoverSnapshot: vi.fn(() => snapshot),
-    getAnalyticsSnapshot: vi.fn(() => ({ totals: {} })),
-    saveDiscoverResult: vi.fn(),
-    setTriageState: vi.fn(),
     getDiscoverPersonalizationSettings: vi.fn(() => null),
     getDiscoverSourcePreference: vi.fn(() => ({ sources: ['arxiv'], unavailable: [] })),
     saveDiscoverSourcePreference: vi.fn((sources) => ({ sources, unavailable: [] })),
     saveDiscoverPersonalizationPrompt: vi.fn((prompt) => ({ prompt })),
-    materializeDiscoverResultForAnalysis: vi.fn(),
-    getLatestAnalysis: vi.fn(() => null),
-    materializeDiscoverResultForLlmWikiPromotion: vi.fn()
+    getLatestAnalysis: vi.fn(() => null)
   }
   const provider = {
-    getSummary: vi.fn(() => ({ name: 'Provider', hasCredential: true })),
-    save: vi.fn((input) => ({ ...input, apiKey: undefined })),
-    getConnectionTestProfile: vi.fn((input) => input),
-    clearCredential: vi.fn(() => ({ hasCredential: false }))
+    getSummary: vi.fn(() => ({ name: 'Provider', hasCredential: true }))
   }
-  const discovery = {
-    refreshSourceContent: vi.fn(async () => ({ source: 'arxiv' })),
-    refresh: vi.fn(async () => dashboard)
+  const library = {
+    call: vi.fn(),
+    useSessionItem: vi.fn(),
+    withOldWrite: vi.fn(async (write: () => unknown) => write())
+  }
+  const unified = {
+    canWriteWiki: true,
+    refreshSource: vi.fn(async () => ({ source: 'arxiv' })),
+    summaryForPage: vi.fn(({ name }: { name: string }) => ({ name })),
+    confirmedWrites: createConfirmedWrites()
   }
   const discover = { search: vi.fn(async () => snapshot), retry: vi.fn(async () => snapshot) }
   const analysis = {
@@ -58,22 +53,20 @@ function fixture() {
   const context: WindowContext = {
     ownerId: 'window-owner',
     isAvailable: vi.fn(() => true),
-    setDirty: vi.fn(),
-    confirmDiscard: vi.fn(async () => true),
-    confirmPromotion: vi.fn(async () => true),
-    accent: () => 'blue',
-    contextMenu: vi.fn(async () => ({ action: 'none' as const }))
+    stillWanted: () => true,
+    language: () => 'zh',
+    confirmPromotion: vi.fn(async () => true)
   }
   const services = {
     repository,
     provider,
-    discovery,
     discover,
     analysis,
     agents,
     promotion,
-    credentials: vi.fn(() => ({ githubToken: 'fixture-token', huggingFaceToken: 'fixture-hf' })),
-    testProvider: vi.fn(async () => ({ status: 'connected' }))
+    library,
+    unified,
+    credentials: vi.fn(() => ({ githubToken: 'fixture-token', huggingFaceToken: 'fixture-hf' }))
   } as unknown as ApplicationServices
   const app = new WindowApplication(services, context)
   return {
@@ -83,18 +76,19 @@ function fixture() {
     context,
     repository,
     provider,
-    discovery,
     discover,
     analysis,
     agents,
     promotion,
+    library,
+    unified,
     item,
     session,
     preview
   }
 }
 
-describe('shared application contract parity', () => {
+describe('the contract of the window application', () => {
   it('reads and saves the shared default sources with main-process validation', async () => {
     const f = fixture()
     await expect(f.api.getDiscoverSourcePreference()).resolves.toMatchObject({
@@ -110,35 +104,19 @@ describe('shared application contract parity', () => {
     expect(f.repository.saveDiscoverSourcePreference).toHaveBeenCalledTimes(1)
     await f.app.shutdown()
   })
-  it('validates read-only wiki requests and accepts no caller-selected open path', async () => {
+  it('opens a note of the wiki only by its arXiv number', async () => {
     const f = fixture()
-    const status = {
-      arxivId: '2610.11302',
-      status: 'recorded' as const,
-      checkedAt: '2026-10-28T12:00:00Z',
-      recordPath: 'raw/paper_records/Paper.md',
-      notePath: null,
-      level: null,
-      readStatus: null,
-      reason: null
-    }
-    const wiki = {
-      status: vi.fn(async () => status),
-      open: vi.fn(async () => ({ opened: true as const }))
-    }
+    const wiki = { open: vi.fn(async () => ({ opened: true as const })) }
     const app = new WindowApplication({ ...f.services, wiki }, f.context)
-    expect(await app.api.getLlmWikiStatus({ arxivId: '2610.11302v1' })).toEqual(status)
-    expect(wiki.status).toHaveBeenCalledWith({ arxivId: '2610.11302' })
     await app.api.openLlmWikiNote('2610.11302')
     expect(wiki.open).toHaveBeenCalledWith('2610.11302')
-    await expect(
-      app.api.getLlmWikiStatus({ arxivId: '2610.11302', path: 'Life/private.md' } as never)
-    ).rejects.toThrow()
-    await expect(app.api.openLlmWikiNote('obsidian://new?content=bad')).rejects.toThrow()
-    expect(f.repository.materializeDiscoverResultForLlmWikiPromotion).not.toHaveBeenCalled()
+    for (const invalid of ['obsidian://new?content=bad', 'Life/private.md', '', null])
+      await expect(app.api.openLlmWikiNote(invalid as never)).rejects.toThrow()
+    expect(wiki.open).toHaveBeenCalledOnce()
+    expect(f.library.useSessionItem).not.toHaveBeenCalled()
     await app.shutdown()
   })
-  it('validates batch llm-wiki status, vault settings, and folder picker requests fail-closed', async () => {
+  it('validates batch llm-wiki status and folder picker requests fail-closed', async () => {
     const f = fixture()
     const batchStatus = {
       arxivId: '2610.11302',
@@ -154,39 +132,16 @@ describe('shared application contract parity', () => {
       checkedAt: '2026-10-28T12:00:00Z',
       statuses: { '2610.11302': batchStatus }
     }
-    const diagnostics = {
-      resolvedPath: '/Users/demo/llm-wiki',
-      origin: 'custom' as const,
-      customPath: '/Users/demo/llm-wiki',
-      defaultPath: '/Users/demo/Obsidian/llm-wiki',
-      envOverridePath: null,
-      status: 'ready' as const,
-      checkedAt: '2026-10-28T12:00:00Z',
-      checks: [
-        {
-          id: 'vault-root',
-          label: 'Vault folder',
-          status: 'ok' as const,
-          detail: 'Ready.',
-          remediation: null
-        }
-      ]
-    }
     const wiki = {
-      status: vi.fn(async () => batchStatus),
       statusBatch: vi.fn(async () => batchResponse),
       open: vi.fn(async () => ({ opened: true as const }))
-    }
-    const wikiSettings = {
-      get: vi.fn(async () => diagnostics),
-      save: vi.fn(async () => diagnostics)
     }
     const chooseLlmWikiVaultFolder = vi.fn(async () => ({
       canceled: false,
       path: '/Users/demo/llm-wiki/'
     }))
     const app = new WindowApplication(
-      { ...f.services, wiki, wikiSettings },
+      { ...f.services, wiki },
       { ...f.context, chooseLlmWikiVaultFolder }
     )
     expect(await app.api.getLlmWikiStatuses!({ arxivIds: ['2610.11302v2', '2610.11302'] })).toEqual(
@@ -197,50 +152,13 @@ describe('shared application contract parity', () => {
     await expect(
       app.api.getLlmWikiStatuses!({ arxivIds: ['2610.11302'], extra: true } as never)
     ).rejects.toThrow()
-    expect(await app.api.getLlmWikiSettings!()).toEqual(diagnostics)
-    expect(await app.api.saveLlmWikiVaultPath!('/Users/demo/llm-wiki/')).toEqual(diagnostics)
-    expect(wikiSettings.save).toHaveBeenCalledWith('/Users/demo/llm-wiki')
-    expect(await app.api.saveLlmWikiVaultPath!(null)).toEqual(diagnostics)
-    expect(wikiSettings.save).toHaveBeenLastCalledWith(null)
-    for (const invalid of ['relative/vault', '/Users/demo/../escape', '/tmp/bad\u0000path', '']) {
-      await expect(app.api.saveLlmWikiVaultPath!(invalid)).rejects.toThrow()
-    }
-    expect(wikiSettings.save).toHaveBeenCalledTimes(2)
     expect(await app.api.chooseLlmWikiVaultFolder!()).toEqual({
       canceled: false,
       path: '/Users/demo/llm-wiki'
     })
     await app.shutdown()
   })
-  it('exposes only typed daily snapshots and opens a paper by date and arXiv ID', async () => {
-    const f = fixture()
-    const snapshot = {
-      requestedDate: '2026-11-06',
-      checkedAt: '2026-11-06T11:00:00Z',
-      status: 'no-source' as const,
-      edition: { date: '2026-11-06', selected: 0, scanned: null, papers: [] }
-    }
-    const daily = {
-      snapshot: vi.fn(async () => snapshot),
-      open: vi.fn(async () => ({ opened: true as const }))
-    }
-    const api = new WindowApplication({ ...f.services, daily }, f.context).api
-    expect(await api.getLlmWikiDaily()).toEqual(snapshot)
-    await expect(api.openLlmWikiDaily({ date: '2026-02-30' })).rejects.toThrow()
-    await expect(
-      api.openLlmWikiDaily({ date: '2026-11-06', path: 'Life/private.md' } as never)
-    ).rejects.toThrow()
-    expect(daily.open).not.toHaveBeenCalled()
-    await expect(
-      api.openLlmWikiDaily({ date: '2026-11-06', arxivId: '2611.08290v2' })
-    ).resolves.toEqual({
-      opened: true
-    })
-    expect(daily.open).toHaveBeenCalledWith({ date: '2026-11-06', arxivId: '2611.08290' })
-    daily.snapshot.mockResolvedValueOnce({ ...snapshot, edition: null } as never)
-    await expect(api.getLlmWikiDaily()).rejects.toThrow()
-    expect(f.repository.materializeDiscoverResultForLlmWikiPromotion).not.toHaveBeenCalled()
-  })
+
   it('resolves exact local targets read-only, rejects foreign fields and preserves missing outcomes', async () => {
     const f = fixture()
     f.repository.getDiscoveryItem.mockReturnValue({ id: f.item, triageState: 'saved' })
@@ -270,68 +188,35 @@ describe('shared application contract parity', () => {
         url: 'https://untrusted.invalid'
       } as never)
     ).rejects.toThrow()
-    expect(f.repository.setTriageState).not.toHaveBeenCalled()
     expect(f.discover.search).not.toHaveBeenCalled()
     await f.app.shutdown()
   })
-  it('uses the same repository and credentials for source reads, refresh, interests and local search', async () => {
+  it('reads the sources and refreshes one with the credentials', async () => {
     const f = fixture(),
       api = f.api
-    expect(await api.getSystemAccent()).toBe('blue')
-    expect(await api.getDashboard()).toEqual({ marker: 'dashboard' })
+    expect(await api.getSourceHealth()).toEqual({ arxiv: { status: 'healthy' } })
+    const read = api.getSourceHealth as (...args: unknown[]) => Promise<unknown>
+    for (const more of ['arxiv', undefined, {}]) await expect(read(more)).rejects.toThrow()
+    expect(f.repository.getSourceHealth).toHaveBeenCalledOnce()
     await api.getSourceContent('arxiv')
     await api.refreshSourceContent('arxiv')
-    await api.refresh()
-    expect(f.discovery.refreshSourceContent).toHaveBeenCalledWith('arxiv', {
-      githubToken: 'fixture-token',
-      huggingFaceToken: 'fixture-hf'
-    })
-    expect(f.discovery.refresh).toHaveBeenCalledWith({
-      githubToken: 'fixture-token',
-      huggingFaceToken: 'fixture-hf'
-    })
-    expect(await api.getInterestProfile()).toBeNull()
-    const profile = {
-      name: 'Research',
-      arxiv: { categories: ['cs.LG'], keywords: [' Edge '], excludeKeywords: [] },
-      github: { keywords: [], topics: [], languages: [] }
-    }
-    await api.saveInterestProfile(profile)
-    expect(f.repository.saveInterestProfile).toHaveBeenCalledWith(
-      expect.objectContaining({ arxiv: expect.objectContaining({ keywords: ['edge'] }) })
+    expect(f.unified.refreshSource).toHaveBeenCalledWith(
+      'arxiv',
+      { githubToken: 'fixture-token', huggingFaceToken: 'fixture-hf' },
+      expect.any(Function)
     )
-    await api.searchLocal('  edge  ')
-    // An omitted scope is the mixed `all` search; an explicit scope reaches the query layer.
-    expect(f.repository.searchLocal).toHaveBeenLastCalledWith('edge', 'all')
-    await api.searchLocal('edge', 'saved')
-    expect(f.repository.searchLocal).toHaveBeenLastCalledWith('edge', 'saved')
-    f.repository.searchLocal.mockClear()
-    await expect(api.searchLocal('a')).rejects.toThrow()
-    for (const scope of ['recent', null, 7, 'SAVED'])
-      await expect(api.searchLocal('edge', scope as never)).rejects.toThrow()
-    expect(f.repository.searchLocal).not.toHaveBeenCalled()
-    await expect(api.refreshSourceContent('unknown' as 'arxiv')).rejects.toThrow()
+    for (const invalid of ['unknown', 'folo:2', '', null])
+      for (const method of [api.getSourceContent, api.refreshSourceContent])
+        await expect(method(invalid as 'arxiv')).rejects.toThrow()
+    expect(f.repository.getSourceContentSnapshot).toHaveBeenCalledOnce()
+    expect(f.unified.refreshSource).toHaveBeenCalledOnce()
     await f.app.shutdown()
   })
 
-  it('shares provider validation, protects summaries and tests unsaved drafts without storing them', async () => {
+  it('shows only the summary for the page, and keeps the personal prompt bounded', async () => {
     const f = fixture(),
       api = f.api
-    const draft = {
-      name: 'Provider',
-      protocol: 'openai-compatible' as const,
-      baseUrl: 'https://fixture.invalid',
-      model: 'fixture',
-      apiKey: randomUUID()
-    }
-    expect(await api.getModelProvider()).not.toHaveProperty('apiKey')
-    await api.testModelProvider(draft)
-    expect(f.provider.getConnectionTestProfile).toHaveBeenCalledWith(draft)
-    expect(f.provider.save).not.toHaveBeenCalled()
-    await api.saveModelProvider(draft)
-    await api.clearModelProviderCredential()
-    expect(f.provider.save).toHaveBeenCalledWith(draft)
-    expect(f.provider.clearCredential).toHaveBeenCalledOnce()
+    expect(await api.getModelProvider()).toEqual({ name: 'Provider' })
     expect(await api.getDiscoverPersonalizationSettings()).toBeNull()
     await api.saveDiscoverPersonalizationPrompt('  Focus on edge AI  ')
     expect(f.repository.saveDiscoverPersonalizationPrompt).toHaveBeenCalledWith('Focus on edge AI')
@@ -344,32 +229,28 @@ describe('shared application contract parity', () => {
     const f = fixture(),
       api = f.api
     await api.getLatestDiscover()
-    await api.getAnalytics()
-    await api.saveDiscoverResult(f.session, f.item)
-    expect(f.repository.saveDiscoverResult).toHaveBeenCalledWith(f.session, f.item)
+    const { stillWanted } = f.context
+    const start = { stillWanted, language: 'zh' }
     await api.analyzeItem(f.item, 'claude')
-    expect(f.analysis.analyzeItem).toHaveBeenLastCalledWith(f.item, { runner: 'claude' })
+    expect(f.analysis.analyzeItem).toHaveBeenLastCalledWith(f.item, { runner: 'claude', ...start })
+    expect(f.library.useSessionItem).not.toHaveBeenCalled()
     await api.analyzeDiscoverResult(f.session, f.item, 'codex')
-    expect(f.repository.materializeDiscoverResultForAnalysis).toHaveBeenCalledWith(
-      f.session,
-      f.item
-    )
-    expect(f.analysis.analyzeItem).toHaveBeenLastCalledWith(f.item, { runner: 'codex' })
+    expect(f.library.useSessionItem).toHaveBeenLastCalledWith('analysis', f.session, f.item)
+    expect(f.analysis.analyzeItem).toHaveBeenLastCalledWith(f.item, { runner: 'codex', ...start })
     await api.getLatestAnalysis(f.item)
     await api.getAnalysisArtifact('analysis-1')
     expect(f.analysis.getAnalysisArtifact).toHaveBeenCalledWith('analysis-1')
     await api.previewLlmWikiPromotion(f.item, f.session)
-    expect(f.repository.materializeDiscoverResultForLlmWikiPromotion).toHaveBeenCalledWith(
-      f.session,
-      f.item
-    )
-    expect(f.promotion.preview).toHaveBeenCalledWith(f.item, 'window-owner')
+    expect(f.library.useSessionItem).toHaveBeenLastCalledWith('promotion', f.session, f.item)
+    expect(f.promotion.preview).toHaveBeenCalledWith(f.item, 'window-owner', stillWanted)
     await api.confirmLlmWikiPromotion(f.preview)
     expect(f.context.confirmPromotion).toHaveBeenCalledOnce()
     expect(f.promotion.confirm).toHaveBeenCalledWith(f.preview, 'window-owner')
     await api.cancelLlmWikiPromotion(f.preview)
     await api.getLatestLlmWikiPromotion(f.item)
-    expect(f.promotion.cancel).toHaveBeenCalledWith(f.preview, 'window-owner')
+    expect(f.promotion.cancel).toHaveBeenCalledWith(f.preview, 'window-owner', stillWanted)
+    // Each of them is a write into the old tables, which the library takes over.
+    expect(f.library.withOldWrite).toHaveBeenCalledTimes(4)
     await expect(api.analyzeDiscoverResult(f.session, '', 'codex')).rejects.toThrow()
     await f.app.shutdown()
     expect(f.promotion.disposeOwner).toHaveBeenCalledWith('window-owner')
@@ -385,41 +266,124 @@ describe('shared application contract parity', () => {
       ['arxiv'],
       expect.objectContaining({ signal: expect.any(AbortSignal) })
     )
-    const commands = vi.fn(),
-      accents = vi.fn()
-    const offCommand = api.onAppCommand(commands),
-      offAccent = api.onSystemAccentChange(accents)
+    const commands = vi.fn()
+    const offCommand = api.onAppCommand(commands)
     f.app.command('show-saved')
-    f.app.accentChanged('red')
     expect(commands).toHaveBeenCalledWith('show-saved')
-    expect(accents).toHaveBeenCalledWith('red')
     offCommand()
-    offAccent()
     f.app.command('show-discover')
-    f.app.accentChanged(null)
     expect(commands).toHaveBeenCalledOnce()
-    expect(accents).toHaveBeenCalledOnce()
-    expect(await api.confirmDiscardSettings()).toBe(true)
-    expect(f.context.confirmDiscard).not.toHaveBeenCalled()
-    api.setSettingsDirty('bad' as unknown as boolean)
-    expect(f.context.setDirty).not.toHaveBeenCalled()
-    await api.showContextMenu({
-      kind: 'saved-item',
-      itemId: f.item,
-      title: 'Paper',
-      url: 'https://arxiv.org',
-      sourceLabel: 'arXiv',
-      publishedAt: 'now',
-      isSaved: true,
-      canAnalyze: true,
-      canPromote: true
-    })
-    expect(f.context.contextMenu).toHaveBeenCalledOnce()
     await f.app.shutdown()
     api.onAppCommand(commands)
     f.app.command('show-saved')
-    api.setSettingsDirty(true)
     expect(commands).toHaveBeenCalledOnce()
-    expect(f.context.setDirty).not.toHaveBeenCalled()
+  })
+
+  it('validates reader config, settings, report, folder picker, and obsidian requests fail-closed', async () => {
+    const f = fixture()
+    const config = {
+      settings: {
+        root: '/tmp/synthetic-reader',
+        daily: true,
+        weekly: true,
+        linkNotes: true,
+        obsidian: true,
+        format: 'auto' as const,
+        dailyDir: null,
+        weeklyDir: null,
+        notesDir: null,
+        enabled: true
+      },
+      effectiveRoot: '/tmp/synthetic-reader',
+      origin: 'reader-custom' as const,
+      envOverridePath: null,
+      status: 'ready' as const,
+      detail: 'Ready.',
+      sourceScope: 'src_abcdef0123456789abcdef0123456789'
+    }
+    const envelope = {
+      sourceScope: config.sourceScope,
+      readerEnabled: true,
+      moduleEnabled: true,
+      obsidianEnabled: true,
+      result: null,
+      detail: 'No edition.'
+    }
+    const reader = {
+      getConfig: vi.fn(async () => config),
+      saveSettings: vi.fn(async () => config),
+      confirmRoot: vi.fn(async (_token: unknown) => config),
+      readReport: vi.fn(async () => envelope),
+      openInObsidian: vi.fn(async () => ({ opened: true as const })),
+      notifyExternalSourceChanged: vi.fn()
+    }
+    const chooseReaderFolder = vi.fn(async () => ({
+      canceled: false,
+      path: '/tmp/synthetic-reader/'
+    }))
+    const app = new WindowApplication({ ...f.services, reader } as unknown as ApplicationServices, {
+      ...f.context,
+      chooseReaderFolder
+    })
+    expect(await app.api.getReaderConfig!()).toEqual(config)
+    const token = 'b'.repeat(64)
+    for (const invalid of [
+      true,
+      '/tmp/other',
+      { token },
+      token.slice(1),
+      token + '0',
+      token.toUpperCase()
+    ]) {
+      await expect(app.api.confirmReaderRoot!(invalid as never)).rejects.toThrow()
+    }
+    expect(reader.confirmRoot).not.toHaveBeenCalled()
+    expect(await app.api.confirmReaderRoot!(token)).toEqual(config)
+    expect(reader.confirmRoot).toHaveBeenCalledWith(token, f.context.stillWanted)
+    reader.confirmRoot.mockResolvedValueOnce({
+      ...config,
+      rootConfirmationToken: token
+    } as typeof config)
+    await expect(app.api.confirmReaderRoot!(token)).rejects.toThrow()
+    expect(await app.api.saveReaderSettings!(config.settings)).toEqual(config)
+    await expect(
+      app.api.saveReaderSettings!({ ...config.settings, dailyDir: '.hidden/dir' })
+    ).rejects.toThrow()
+    expect(await app.api.chooseReaderFolder!()).toEqual({
+      canceled: false,
+      path: '/tmp/synthetic-reader'
+    })
+    expect(await app.api.readReaderReport!({ kind: 'daily', date: '2026-12-20' })).toEqual(envelope)
+    await expect(
+      app.api.readReaderReport!({ kind: 'daily', root: '/tmp/evil' } as never)
+    ).rejects.toThrow()
+    const validToken = 'a'.repeat(64)
+    expect(
+      await app.api.openReaderInObsidian!({
+        kind: 'daily',
+        date: '2026-12-20',
+        expectedScope: config.sourceScope,
+        expectedTarget: validToken,
+        format: 'json'
+      })
+    ).toEqual({ opened: true })
+    await expect(
+      app.api.openReaderInObsidian!({
+        kind: 'daily',
+        date: '2026-12-20',
+        expectedScope: config.sourceScope,
+        expectedTarget: validToken,
+        format: 'auto'
+      } as never)
+    ).rejects.toThrow()
+    await expect(
+      app.api.openReaderInObsidian!({
+        kind: 'daily',
+        date: '2026-12-20',
+        expectedScope: config.sourceScope,
+        format: 'json'
+      } as never)
+    ).rejects.toThrow()
+    await app.shutdown()
   })
 })

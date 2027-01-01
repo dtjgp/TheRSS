@@ -1,13 +1,7 @@
-import { BrowserWindow, Menu, clipboard, dialog, ipcMain, shell } from 'electron'
-import { buildContextMenuTemplate, buildCopyPayload } from '../core/menus/contextMenu'
-import {
-  isRendererContextMenuAction,
-  type ContextMenuOutcome,
-  type ContextMenuTarget
-} from '../shared/contextMenu'
-import type { TheRSSApi } from '../shared/api'
-import type { SystemAccentName } from '../shared/appearance'
-import { IPC_CHANNELS } from '../shared/ipc'
+import { BrowserWindow, ShareMenu, dialog, ipcMain, shell } from 'electron'
+import type { ShareLinkRequest } from '../shared/shareLink'
+import type { LlmWikiFolderChoice } from '../shared/llmWikiSettings'
+import { IPC_CHANNELS, LIBRARY_CHANNELS } from '../shared/ipc'
 import {
   llmWikiPromotionPreviewRequestSchema,
   llmWikiPromotionConfirmRequestSchema
@@ -16,9 +10,11 @@ import {
   llmWikiInboxPreviewRequestSchema,
   llmWikiInboxConfirmRequestSchema
 } from '../shared/llmWikiInbox'
-import { WindowApplication, type ApplicationServices } from './windowApplication'
-
-export const dirtySettingsWindows = new WeakSet<Electron.WebContents>()
+import type { LibraryApi } from '../shared/library'
+import type { StillWanted } from '../core/stillWanted'
+import type { LeaveAnswer, UiLanguage } from '../shared/unifiedSettings'
+import { leaveQuestion, type Question, type SystemTexts } from './systemTexts'
+import { WindowApplication, type ApplicationServices, type WindowApi } from './windowApplication'
 
 export function isSafeExternalUrl(value: string): boolean {
   try {
@@ -28,13 +24,17 @@ export function isSafeExternalUrl(value: string): boolean {
   }
 }
 
-export async function confirmDiscardSettings(window: BrowserWindow): Promise<boolean> {
+/** The first button is the safe answer: Return and Escape choose it. */
+async function ask(
+  window: BrowserWindow,
+  { title, message, detail, buttons }: Question
+): Promise<boolean> {
   const choice = await dialog.showMessageBox(window, {
     type: 'question',
-    title: 'Discard unsaved settings?',
-    message: 'Your Settings changes have not been saved.',
-    detail: 'Discard the edits and leave Settings?',
-    buttons: ['Keep Editing', 'Discard Changes'],
+    title,
+    message,
+    detail,
+    buttons: [...buttons],
     cancelId: 0,
     defaultId: 0,
     noLink: true
@@ -42,42 +42,60 @@ export async function confirmDiscardSettings(window: BrowserWindow): Promise<boo
   return choice.response === 1
 }
 
-function contextMenu(
-  window: BrowserWindow,
-  target: ContextMenuTarget
-): Promise<ContextMenuOutcome> {
-  return new Promise((resolve) => {
-    let outcome: ContextMenuOutcome = { action: 'none' }
-    const template = buildContextMenuTemplate(target).map((entry) => {
-      if (entry.type === 'separator') return { type: 'separator' as const }
-      // macOS Share submenu (NSSharingServicePicker items); only https links reach it.
-      if (entry.type === 'share')
-        return {
-          role: 'shareMenu' as const,
-          label: 'Share',
-          sharingItem: { urls: [entry.url], texts: [entry.title] }
-        }
-      return {
-        label: entry.label,
-        click: () => {
-          if (entry.action === 'open-external') {
-            if (isSafeExternalUrl(target.url)) void shell.openExternal(target.url)
-            return
-          }
-          const payload = buildCopyPayload(target, entry.action)
-          if (payload !== null) {
-            clipboard.writeText(payload)
-            return
-          }
-          if (!isRendererContextMenuAction(entry.action)) return
-          outcome = target.sessionId
-            ? { action: entry.action, itemId: target.itemId, sessionId: target.sessionId }
-            : { action: entry.action, itemId: target.itemId }
-        }
-      }
+/** What leaves the application or opens a system window. An isolated trial replaces all of it. */
+export interface SystemActions {
+  openExternal(url: string): Promise<void>
+  /** True when the share menu opened. macOS does not report whether anything was shared. */
+  shareLink(window: BrowserWindow, request: ShareLinkRequest): boolean
+  chooseFolder(window: BrowserWindow, title: string): Promise<LlmWikiFolderChoice>
+  /** Asks before content is lost that is not saved. True leaves the window. */
+  confirmLeave(
+    window: BrowserWindow,
+    kind: 'close' | 'quit',
+    answer: LeaveAnswer,
+    language: UiLanguage
+  ): Promise<boolean>
+}
+
+export interface WindowRuntimeOptions {
+  /** Read each time that a system window opens, because the language can have changed. */
+  readonly texts: () => SystemTexts
+  /** Whether the tasks of this window may still write. */
+  readonly stillWanted: (window: BrowserWindow) => StillWanted
+  /** The saved language, read when an analysis starts. */
+  readonly language: () => UiLanguage
+}
+
+export const electronSystemActions: SystemActions = {
+  openExternal: (url) => shell.openExternal(url),
+  shareLink: (window, { title, url }) => {
+    if (process.platform !== 'darwin' || window.isDestroyed()) return false
+    try {
+      new ShareMenu({ texts: [title], urls: [url] }).popup({ window })
+      return true
+    } catch (error) {
+      if (window.isDestroyed()) return false
+      throw error
+    }
+  },
+  chooseFolder: async (window, title) => {
+    // As a sheet of the window it has no title bar, so macOS shows only the message.
+    const choice = await dialog.showOpenDialog(window, {
+      title,
+      message: title,
+      properties: ['openDirectory']
     })
-    Menu.buildFromTemplate(template).popup({ window, callback: () => resolve(outcome) })
-  })
+    const selected = choice.filePaths[0] ?? null
+    if (choice.canceled || !selected) return { canceled: true, path: null }
+    return { canceled: false, path: selected }
+  },
+  // The question is a sheet of the window, and quitting can find it minimized or behind others.
+  confirmLeave: (window, kind, answer, language) => {
+    if (window.isMinimized()) window.restore()
+    window.show()
+    window.focus()
+    return ask(window, leaveQuestion(kind, answer, language))
+  }
 }
 
 export class WindowApplicationRuntime {
@@ -85,68 +103,42 @@ export class WindowApplicationRuntime {
   private readonly draining = new Set<Promise<void>>()
   private stopping = false
 
+  /** With `fixture` no system window opens: each question is accepted and no folder is chosen. */
   constructor(
     private readonly services: ApplicationServices,
-    private readonly accent: () => SystemAccentName | null,
-    private readonly fixture: boolean
+    private readonly fixture: boolean,
+    private readonly options: WindowRuntimeOptions,
+    private readonly system: SystemActions = electronSystemActions
   ) {}
 
   bind(window: BrowserWindow): WindowApplication {
     if (this.stopping) throw new Error('Application is shutting down')
     const existing = this.byWindow.get(window)
     if (existing) return existing
+    const { texts, language } = this.options
+    const stillWanted = this.options.stillWanted(window)
     const session = new WindowApplication(this.services, {
       ownerId: String(window.webContents.id),
       isAvailable: () => !window.isDestroyed(),
-      setDirty: (value) => {
-        if (value) dirtySettingsWindows.add(window.webContents)
-        else dirtySettingsWindows.delete(window.webContents)
-      },
-      confirmDiscard: () => (this.fixture ? Promise.resolve(true) : confirmDiscardSettings(window)),
+      stillWanted: () => stillWanted() && !window.isDestroyed(),
+      language,
       confirmPromotion: async () => {
         if (window.isDestroyed()) return false
-        if (this.fixture) return true
-        const choice = await dialog.showMessageBox(window, {
-          type: 'question',
-          title: 'Confirm llm-wiki write',
-          message: 'Write the previewed paper artifacts to your local llm-wiki vault?',
-          detail:
-            'TheRSS will create the verified PDF, paper record, analysis note, backlinks, indexes, log entry, and audit record shown in the preview.',
-          buttons: ['Cancel', 'Write to llm-wiki'],
-          cancelId: 0,
-          defaultId: 0,
-          noLink: true
-        })
-        return choice.response === 1
+        return this.fixture || ask(window, texts().confirmPromotion)
       },
       confirmInboxCapture: async () => {
         if (window.isDestroyed()) return false
-        if (this.fixture) return true
-        const choice = await dialog.showMessageBox(window, {
-          type: 'question',
-          title: 'Confirm llm-wiki Inbox write',
-          message: 'Write the previewed item metadata to your local llm-wiki Inbox?',
-          detail:
-            'TheRSS will create the unprocessed Inbox note, append log.md, and write the audit record shown in the preview.',
-          buttons: ['Cancel', 'Write to llm-wiki'],
-          cancelId: 0,
-          defaultId: 0,
-          noLink: true
-        })
-        return choice.response === 1
+        return this.fixture || ask(window, texts().confirmInboxCapture)
       },
       chooseLlmWikiVaultFolder: async () => {
         if (window.isDestroyed() || this.fixture) return { canceled: true, path: null }
-        const choice = await dialog.showOpenDialog(window, {
-          title: 'Choose llm-wiki Vault Folder',
-          properties: ['openDirectory']
-        })
-        const selected = choice.filePaths[0] ?? null
-        if (choice.canceled || !selected) return { canceled: true, path: null }
-        return { canceled: false, path: selected }
+        return this.system.chooseFolder(window, texts().chooseWikiFolder)
       },
-      contextMenu: (target) => contextMenu(window, target),
-      accent: this.accent
+      chooseReaderFolder: async () => {
+        if (window.isDestroyed() || this.fixture) return { canceled: true, path: null }
+        return this.system.chooseFolder(window, texts().chooseReportFolder)
+      },
+      shareLink: async (request) => this.system.shareLink(window, request)
     })
     this.byWindow.set(window, session)
     session.api.onAppCommand((command) => {
@@ -154,9 +146,6 @@ export class WindowApplicationRuntime {
     })
     session.api.onDiscoverProgress((progress) => {
       if (!window.isDestroyed()) window.webContents.send(IPC_CHANNELS.discoverProgress, progress)
-    })
-    session.api.onSystemAccentChange((accent) => {
-      if (!window.isDestroyed()) window.webContents.send(IPC_CHANNELS.systemAccentChanged, accent)
     })
     window.once('closed', () => {
       this.byWindow.delete(window)
@@ -178,8 +167,9 @@ export class WindowApplicationRuntime {
     )
   }
 
-  registerCompatibilityIpc(): void {
-    const apiFor = (event: Electron.IpcMainInvokeEvent | Electron.IpcMainEvent): TheRSSApi => {
+  /** One handler for each request of the page, except those of `unified`. */
+  registerIpc(): void {
+    const apiFor = (event: Electron.IpcMainInvokeEvent): WindowApi => {
       const window = BrowserWindow.fromWebContents(event.sender)
       if (!window || event.senderFrame !== event.sender.mainFrame)
         throw new Error('Untrusted application frame')
@@ -188,15 +178,9 @@ export class WindowApplicationRuntime {
       return session.api
     }
     const methods = [
-      'showContextMenu',
-      'getSystemAccent',
-      'getDashboard',
+      'getSourceHealth',
       'getSourceContent',
       'refreshSourceContent',
-      'getInterestProfile',
-      'saveInterestProfile',
-      'refresh',
-      'searchLocal',
       'getDiscoverSourcePreference',
       'saveDiscoverSourcePreference',
       'getLocalResearch',
@@ -204,37 +188,33 @@ export class WindowApplicationRuntime {
       'retryDiscover',
       'cancelDiscover',
       'getLatestDiscover',
-      'getAnalytics',
-      'saveDiscoverResult',
-      'setTriageState',
       'getSavedSourceUpdate',
       'applySavedSourceUpdate',
       'getModelProvider',
-      'saveModelProvider',
-      'testModelProvider',
-      'clearModelProviderCredential',
-      'confirmDiscardSettings',
       'getLocalAgentStatuses',
       'analyzeItem',
       'analyzeDiscoverResult',
       'getLatestAnalysis',
       'getAnalysisArtifact',
       'getLatestLlmWikiPromotion',
-      'getLlmWikiStatus',
-      'openLlmWikiNote',
-      'getLlmWikiDaily',
-      'openLlmWikiDaily'
+      'openLlmWikiNote'
     ] as const
     for (const method of methods) {
       ipcMain.handle(IPC_CHANNELS[method], (event, ...args: unknown[]) =>
         Reflect.apply(apiFor(event)[method], undefined, args)
       )
     }
-    ipcMain.on(IPC_CHANNELS.setSettingsDirty, (event, candidate: unknown) => {
-      if (typeof candidate !== 'boolean' || event.senderFrame !== event.sender.mainFrame) return
-      const window = BrowserWindow.fromWebContents(event.sender)
-      if (window) this.byWindow.get(window)?.api.setSettingsDirty(candidate)
-    })
+    for (const method of ['getRecentDiscover', 'findLocalPaper', 'shareLink'] as const) {
+      ipcMain.handle(IPC_CHANNELS[method], (event, ...args: unknown[]) =>
+        Reflect.apply(apiFor(event)[method]!, undefined, args)
+      )
+    }
+    for (const method of Object.keys(LIBRARY_CHANNELS) as (keyof LibraryApi)[]) {
+      ipcMain.handle(LIBRARY_CHANNELS[method], (event, ...args: unknown[]) => {
+        const { library } = apiFor(event)
+        return Reflect.apply(library[method], undefined, args)
+      })
+    }
     ipcMain.handle(IPC_CHANNELS.getDiscoverPersonalizationSettings, (event) =>
       apiFor(event).getDiscoverPersonalizationSettings()
     )
@@ -243,10 +223,6 @@ export class WindowApplicationRuntime {
     )
     ipcMain.handle(IPC_CHANNELS.getLlmWikiStatuses, (event, candidate: unknown) =>
       apiFor(event).getLlmWikiStatuses!(candidate as never)
-    )
-    ipcMain.handle(IPC_CHANNELS.getLlmWikiSettings, (event) => apiFor(event).getLlmWikiSettings!())
-    ipcMain.handle(IPC_CHANNELS.saveLlmWikiVaultPath, (event, candidate: unknown) =>
-      apiFor(event).saveLlmWikiVaultPath!(candidate as never)
     )
     ipcMain.handle(IPC_CHANNELS.chooseLlmWikiVaultFolder, (event) =>
       apiFor(event).chooseLlmWikiVaultFolder!()
@@ -271,6 +247,20 @@ export class WindowApplicationRuntime {
     }
     ipcMain.handle(IPC_CHANNELS.getLatestLlmWikiInboxCapture, (event, id: unknown) =>
       apiFor(event).getLatestLlmWikiInboxCapture!(id as string)
+    )
+    ipcMain.handle(IPC_CHANNELS.getReaderConfig, (event) => apiFor(event).getReaderConfig!())
+    ipcMain.handle(IPC_CHANNELS.saveReaderSettings, (event, candidate: unknown) =>
+      apiFor(event).saveReaderSettings!(candidate as never)
+    )
+    ipcMain.handle(IPC_CHANNELS.confirmReaderRoot, (event, token: unknown) =>
+      apiFor(event).confirmReaderRoot!(token as never)
+    )
+    ipcMain.handle(IPC_CHANNELS.chooseReaderFolder, (event) => apiFor(event).chooseReaderFolder!())
+    ipcMain.handle(IPC_CHANNELS.readReaderReport, (event, candidate: unknown) =>
+      apiFor(event).readReaderReport!(candidate as never)
+    )
+    ipcMain.handle(IPC_CHANNELS.openReaderInObsidian, (event, candidate: unknown) =>
+      apiFor(event).openReaderInObsidian!(candidate as never)
     )
   }
 }

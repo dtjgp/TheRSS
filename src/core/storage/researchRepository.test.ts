@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { InterestProfile } from '../interests/interestProfile'
 import type { DiscoveryItem, RankedDiscoveryItem } from '../../shared/discovery'
 import { ResearchRepository } from './researchRepository'
+import { readStatistics } from './statisticsRepository'
 
 const profile: InterestProfile = {
   name: 'Edge intelligence',
@@ -90,9 +91,7 @@ describe('ResearchRepository', () => {
 
     expect(analysisColumns.map((column) => column.name)).toContain('source_hash')
     expect(sourceRunColumns.map((column) => column.name)).toContain('result_count')
-    expect(
-      repository.getAnalyticsSnapshot(new Date('2026-08-15T12:00:00.000Z')).totals.todayResults
-    ).toBe(0)
+    expect(readStatistics(database, new Date('2026-08-15T12:00:00.000Z'), 7).legacyToday).toBeNull()
     repository.close()
   })
 

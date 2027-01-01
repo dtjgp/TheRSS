@@ -1,4 +1,7 @@
 import { defineConfig } from '@playwright/test'
+// The windows of the tests are not seen and do not take the focus. See the file for the switch.
+import './scripts/quiet-tests.mjs'
+import './scripts/built-pages-only.mjs'
 
 export default defineConfig({
   testDir: './e2e',
@@ -10,13 +13,7 @@ export default defineConfig({
   // activating another app; serialize the desktop interaction fixtures.
   workers: 1,
   retries: 0,
-  // The archive reporter copies a failed sidebar test's trace next to its diagnostics record in
-  // test-results/sidebar-diagnostics/, which the next run does not clear. It never changes a result.
-  reporter: [
-    ['list'],
-    ['html', { open: 'never' }],
-    ['./e2e/support/sidebarTraceArchiveReporter.ts']
-  ],
+  reporter: [['list'], ['html', { open: 'never' }]],
   use: {
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure'

@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, realpath, rm, symlink, unlink, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, realpath, rename, rm, symlink, unlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -30,6 +30,13 @@ async function fixture() {
     })
   }
 }
+/** The status of one paper, which the page asks for in a batch. */
+async function statusOf(service: LlmWikiLibrary, arxivId = id, refresh = false) {
+  const { statuses } = await service.statusBatch({ arxivIds: [arxivId], refresh })
+  const [status, ...others] = Object.values(statuses)
+  if (!status || others.length > 0) throw new Error('Expected one status')
+  return status
+}
 afterEach(async () => {
   await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true })))
 })
@@ -42,7 +49,7 @@ describe('read-only llm-wiki library', () => {
       note,
       `---\ntype: paper-note\nstatus: reading\nlevel: L2\n---\nbody is not returned`
     )
-    expect(await service.status({ arxivId: `${id}v2` })).toMatchObject({
+    expect(await statusOf(service, `${id}v2`)).toMatchObject({
       status: 'recorded',
       arxivId: id,
       recordPath: record,
@@ -58,13 +65,13 @@ describe('read-only llm-wiki library', () => {
   })
   it('distinguishes absent, record-only and a note without a sidecar', async () => {
     const { root, service } = await fixture()
-    expect(await service.status({ arxivId: id })).toMatchObject({
+    expect(await statusOf(service)).toMatchObject({
       status: 'not-found',
       notePath: null,
       recordPath: null
     })
     await put(root, record, `---\narxiv_id: ${id}\n---\n`)
-    expect(await service.status({ arxivId: id, refresh: true })).toMatchObject({
+    expect(await statusOf(service, id, true)).toMatchObject({
       status: 'recorded',
       recordPath: record,
       notePath: null
@@ -72,7 +79,7 @@ describe('read-only llm-wiki library', () => {
     await service.open(id)
     await unlink(join(root, record))
     await put(root, note, `---\narxiv_id: "${id}v1"\nstatus: read\n---\n`)
-    expect(await service.status({ arxivId: id, refresh: true })).toMatchObject({
+    expect(await statusOf(service, id, true)).toMatchObject({
       status: 'recorded',
       recordPath: null,
       notePath: note,
@@ -82,11 +89,11 @@ describe('read-only llm-wiki library', () => {
   it('reports a missing linked note and rechecks targets before opening', async () => {
     const { root, service, open } = await fixture()
     await put(root, record, `---\narxiv_id: ${id}\npaper_note: '[[${note}]]'\n---\n`)
-    expect(await service.status({ arxivId: id })).toMatchObject({ status: 'note-missing' })
+    expect(await statusOf(service)).toMatchObject({ status: 'note-missing' })
     await expect(service.open(id)).rejects.toThrow('note')
     expect(open).not.toHaveBeenCalled()
     await put(root, note, `---\narxiv_id: ${id}\n---\n`)
-    expect(await service.status({ arxivId: id, refresh: true })).toMatchObject({
+    expect(await statusOf(service, id, true)).toMatchObject({
       status: 'recorded'
     })
     await unlink(join(root, note))
@@ -97,7 +104,7 @@ describe('read-only llm-wiki library', () => {
     const { root, service } = await fixture()
     for (const path of [record, 'raw/paper_records/duplicate.md'])
       await put(root, path, `---\narxiv_id: ${id}\n---\n`)
-    expect(await service.status({ arxivId: id })).toMatchObject({ status: 'ambiguous' })
+    expect(await statusOf(service)).toMatchObject({ status: 'ambiguous' })
     await expect(service.open(id)).rejects.toThrow('Multiple llm-wiki records')
   })
   it.each(['../../Life/private.md', 'Life/private.md', 'Literature/Paper_Notes/../secret.md'])(
@@ -105,7 +112,7 @@ describe('read-only llm-wiki library', () => {
     async (path) => {
       const { root, service, open } = await fixture()
       await put(root, record, `---\narxiv_id: ${id}\npaper_note: '${path}'\n---\n`)
-      expect(await service.status({ arxivId: id })).toMatchObject({ status: 'unavailable' })
+      expect(await statusOf(service)).toMatchObject({ status: 'unavailable' })
       await expect(service.open(id)).rejects.toThrow()
       expect(open).not.toHaveBeenCalled()
     }
@@ -115,31 +122,30 @@ describe('read-only llm-wiki library', () => {
     await put(root, record, `---\narxiv_id: ${id}\npaper_note: '${note}'\n---\n`)
     await mkdir(dirname(join(root, note)), { recursive: true })
     await symlink(join(root, 'AGENTS.md'), join(root, note))
-    expect(await service.status({ arxivId: id })).toMatchObject({ status: 'unavailable' })
+    expect(await statusOf(service)).toMatchObject({ status: 'unavailable' })
     const linked = `${root}-link`
     roots.push(linked)
     await symlink(root, linked)
     expect(
-      await new LlmWikiLibrary({ vaultRoot: linked, openExternal: vi.fn() }).status({ arxivId: id })
+      await statusOf(new LlmWikiLibrary({ vaultRoot: linked, openExternal: vi.fn() }))
     ).toMatchObject({ status: 'unavailable' })
   })
   it('does not report absence after malformed or oversized frontmatter', async () => {
     const { root, service } = await fixture()
     await put(root, record, `---\narxiv_id: ${id}\n${'x'.repeat(20_000)}`)
-    expect(await service.status({ arxivId: id })).toMatchObject({ status: 'unavailable' })
+    expect(await statusOf(service)).toMatchObject({ status: 'unavailable' })
     await put(root, record, 'not frontmatter')
-    expect(await service.status({ arxivId: id, refresh: true })).toMatchObject({
+    expect(await statusOf(service, id, true)).toMatchObject({
       status: 'unavailable'
     })
   })
   it('rejects invalid request fields and reports a missing vault without leaking its root', async () => {
     const { root, service } = await fixture()
-    await expect(service.status({ arxivId: '../secret' })).rejects.toThrow()
-    await expect(service.status({ arxivId: id, path: 'Life' } as never)).rejects.toThrow()
-    const result = await new LlmWikiLibrary({
-      vaultRoot: join(root, 'missing'),
-      openExternal: vi.fn()
-    }).status({ arxivId: id })
+    await expect(service.statusBatch({ arxivIds: ['../secret'] })).rejects.toThrow()
+    await expect(service.statusBatch({ arxivIds: [id], path: 'Life' } as never)).rejects.toThrow()
+    const result = await statusOf(
+      new LlmWikiLibrary({ vaultRoot: join(root, 'missing'), openExternal: vi.fn() })
+    )
     expect(result.status).toBe('unavailable')
     expect(JSON.stringify(result)).not.toContain(root)
     await expect(service.open('bad')).rejects.toThrow()
@@ -163,16 +169,16 @@ describe('read-only llm-wiki library', () => {
       openExternal: open,
       now: () => new Date(time)
     })
-    expect(await service.status({ arxivId: id })).toMatchObject({ status: 'not-found' })
+    expect(await statusOf(service)).toMatchObject({ status: 'not-found' })
     await put(root, record, `---\narxiv_id: ${id}\n---\n`)
-    expect(await service.status({ arxivId: id })).toMatchObject({ status: 'not-found' })
+    expect(await statusOf(service)).toMatchObject({ status: 'not-found' })
     time += 30_000
-    expect(await service.status({ arxivId: id })).toMatchObject({
+    expect(await statusOf(service)).toMatchObject({
       status: 'recorded',
       checkedAt: '2026-10-28T12:00:30.000Z'
     })
     await unlink(join(root, record))
-    expect(await service.status({ arxivId: id, refresh: true })).toMatchObject({
+    expect(await statusOf(service, id, true)).toMatchObject({
       status: 'not-found'
     })
   })
@@ -223,10 +229,56 @@ describe('read-only llm-wiki library', () => {
     expect(result.statuses[conflict]).toMatchObject({ status: 'unavailable', notePath: null })
     expect(result.statuses[absent]?.status).toBe('not-found')
     expect(result.checkedAt).toBe('2026-10-28T12:00:00.000Z')
+    // The set for the filter agrees with every single status, from the same scan.
+    expect([...((await service.recordedIds()) ?? [])].sort()).toEqual(
+      Object.values(result.statuses)
+        .filter(({ status }) => status === 'recorded')
+        .map(({ arxivId }) => arxivId)
+        .sort()
+    )
+    expect(await service.recordedIds()).toBe(await service.recordedIds())
     await service.statusBatch({ arxivIds: [id] })
     expect(scan).toHaveBeenCalledOnce()
     await service.statusBatch({ arxivIds: [id], refresh: true })
     expect(scan).toHaveBeenCalledTimes(2)
+  })
+  it('keeps the recorded papers of an incomplete scan', async () => {
+    const { root, service } = await fixture()
+    await put(root, record, `---\narxiv_id: ${id}\n---\n`)
+    await put(root, 'raw/paper_records/damaged.md', 'no frontmatter')
+    expect((await statusOf(service, '2610.00001')).status).toBe('unavailable')
+    expect(await service.recordedIds()).toEqual(new Set([id]))
+  })
+  it('keeps the recorded papers equal to the single statuses while the scan is kept', async () => {
+    const { root, service } = await fixture()
+    const other = '2610.11303'
+    const noteText = (arxivId: string) => `---\narxiv_id: ${arxivId}\n---\n`
+    await put(root, record, `---\narxiv_id: ${id}\npaper_note: '${note}'\n---\n`)
+    await put(root, note, noteText(id))
+    await put(root, 'raw/paper_records/other.md', noteText(other))
+    const agree = async (...expected: string[]) => {
+      const recorded = [...((await service.recordedIds()) ?? [])].sort()
+      const { statuses } = await service.statusBatch({ arxivIds: [id, other] })
+      const single = [id, other].filter((arxivId) => statuses[arxivId]?.status === 'recorded')
+      expect([recorded, single]).toEqual([expected, expected])
+    }
+    await agree(id, other)
+    const kept = join(root, 'kept.md')
+    await rename(join(root, note), kept)
+    await agree(other)
+    await put(root, note, noteText('2610.00009'))
+    await agree(other)
+    await rename(kept, join(root, note))
+    await agree(id, other)
+    const folder = dirname(join(root, note))
+    await rename(folder, join(root, 'moved'))
+    await symlink(join(root, 'moved'), folder)
+    await agree(other)
+    await unlink(folder)
+    await rename(join(root, 'moved'), folder)
+    const [one, two] = await Promise.all([service.recordedIds(), service.recordedIds()])
+    expect(one).toBe(two)
+    expect(one).toEqual(new Set([id, other]))
   })
   it('reports every batch item unavailable when the vault scan fails', async () => {
     const { root } = await fixture()
@@ -237,6 +289,7 @@ describe('read-only llm-wiki library', () => {
       'unavailable'
     ])
     expect(JSON.stringify(result)).not.toContain(root)
+    expect(await service.recordedIds()).toBeNull()
     await expect(service.statusBatch({ arxivIds: [] })).rejects.toThrow()
     await expect(service.statusBatch({ arxivIds: ['../x'] })).rejects.toThrow()
     const tooMany = Array.from(
@@ -256,13 +309,13 @@ describe('read-only llm-wiki library', () => {
       openExternal: vi.fn(),
       now: () => new Date('2026-10-28T12:00:00Z')
     })
-    expect(await service.status({ arxivId: id })).toMatchObject({ status: 'recorded' })
+    expect(await statusOf(service)).toMatchObject({ status: 'recorded' })
     current = second.root
-    expect(await service.status({ arxivId: id })).toMatchObject({ status: 'not-found' })
+    expect(await statusOf(service)).toMatchObject({ status: 'not-found' })
     await put(second.root, record, `---\narxiv_id: ${id}\n---\n`)
-    expect(await service.status({ arxivId: id })).toMatchObject({ status: 'not-found' })
+    expect(await statusOf(service)).toMatchObject({ status: 'not-found' })
     service.clearCache()
-    expect(await service.status({ arxivId: id })).toMatchObject({ status: 'recorded' })
+    expect(await statusOf(service)).toMatchObject({ status: 'recorded' })
   })
   it('does not let a scan started before clearCache repopulate the cache', async () => {
     const { root, service } = await fixture()
@@ -282,12 +335,12 @@ describe('read-only llm-wiki library', () => {
       service as unknown as { readScan: () => Promise<unknown> },
       'readScan'
     ).mockReturnValueOnce(stale)
-    const pending = service.status({ arxivId: id })
+    const pending = statusOf(service)
     service.clearCache()
     await put(root, record, `---\narxiv_id: ${id}\n---\n`)
     release()
     expect(await pending).toMatchObject({ status: 'not-found' })
-    expect(await service.status({ arxivId: id })).toMatchObject({ status: 'recorded' })
+    expect(await statusOf(service)).toMatchObject({ status: 'recorded' })
   })
   it('aborts open if the vault changes concurrently instead of opening a path against the new root', async () => {
     const first = await fixture()
@@ -319,7 +372,7 @@ describe('read-only llm-wiki library', () => {
     await Promise.resolve()
     current = second.root
     service.clearCache()
-    expect(await service.status({ arxivId: id })).toMatchObject({ status: 'not-found' })
+    expect(await statusOf(service)).toMatchObject({ status: 'not-found' })
     releaseFirst()
     await expect(openPromise).rejects.toThrow('vault changed')
     expect(open).not.toHaveBeenCalled()
@@ -358,12 +411,12 @@ describe('read-only llm-wiki library', () => {
         await holdB
         return originalReadScan(configuredRoot, generation)
       })
-    const pendingA = service.status({ arxivId: id })
+    const pendingA = statusOf(service)
     current = second.root
-    const pendingB1 = service.status({ arxivId: id })
+    const pendingB1 = statusOf(service)
     releaseA()
     expect(await pendingA).toMatchObject({ status: 'recorded' })
-    const pendingB2 = service.status({ arxivId: id })
+    const pendingB2 = statusOf(service)
     releaseB()
     expect(await pendingB1).toMatchObject({ status: 'not-found' })
     expect(await pendingB2).toMatchObject({ status: 'not-found' })
@@ -378,7 +431,7 @@ describe('read-only llm-wiki library', () => {
         )
       )
     }
-    expect(await service.status({ arxivId: id })).toMatchObject({ status: 'unavailable' })
+    expect(await statusOf(service)).toMatchObject({ status: 'unavailable' })
     await expect(service.open(id)).rejects.toThrow()
     expect(open).not.toHaveBeenCalled()
   }, 15_000)

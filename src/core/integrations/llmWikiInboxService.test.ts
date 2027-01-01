@@ -44,7 +44,7 @@ function createHarness(items: DiscoveryItem[] = [repoItem, paperItem]) {
   let nowMs = Date.parse('2026-11-27T12:00:00.000Z')
   let counter = 0
   const repository: LlmWikiInboxRepository = {
-    getDiscoveryRecord: (id) => records.get(id) ?? null,
+    readRecordForUse: (id) => records.get(id) ?? null,
     saveReceipt: (receipt) => receipts.push(receipt),
     getLatestReceipt: (id) => [...receipts].reverse().find((r) => r.itemId === id) ?? null
   }

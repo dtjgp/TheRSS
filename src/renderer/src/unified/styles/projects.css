@@ -1,0 +1,146 @@
+/* The project pages, their menu and their names in the navigation. */
+.tr-project-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 18px 0 4px;
+  padding-right: 2px;
+}
+
+.tr-project-heading .tr-icon-button {
+  width: 32px;
+  height: 32px;
+}
+
+.tr-project-heading h2 {
+  padding: 0 0 0 14px;
+}
+
+.tr-nav-folder .tr-nav-item {
+  justify-content: center;
+  width: 48px;
+  padding: 0;
+}
+
+.tr-project-notice {
+  padding: 6px 14px;
+  color: var(--tr-text-3);
+  font-size: 13px;
+}
+
+/* The field takes the place of a name: in the navigation, in a menu and in the title. */
+.tr-project-field {
+  min-width: 0;
+  padding: 2px 0;
+}
+
+.tr-project-input {
+  display: flex;
+  align-items: center;
+  height: 40px;
+  padding-right: 4px;
+  border: 1px solid var(--tr-border);
+  border-radius: 8px;
+  background: var(--tr-surface);
+}
+
+/* One line around the whole field, not another one inside it. */
+.tr-project-input:has(input:focus-visible) {
+  outline: 2px solid var(--tr-accent);
+  outline-offset: -1px;
+}
+
+.tr-project-input input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0 4px 0 12px;
+  border: 0;
+  outline: none;
+  background: none;
+}
+
+.tr-project-input .tr-icon-button {
+  width: 32px;
+  height: 32px;
+}
+
+.tr-field-error {
+  padding: 4px 12px 0;
+  color: var(--tr-error);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+/* The wrapper only hears the keys and the focus of the menu. */
+.tr-project-menu {
+  display: contents;
+}
+
+.tr-project-menu .tr-menu {
+  width: 288px;
+}
+
+/* A name can have 120 characters without a space. */
+.tr-project-menu .tr-menu > button > span {
+  min-width: 0;
+  padding: 8px 0;
+  overflow-wrap: anywhere;
+}
+
+.tr-project-menu .tr-project-field {
+  /* The place for one line of a problem, so that the menu does not leave the window with it. */
+  min-height: 72px;
+  padding: 4px 12px;
+}
+
+.tr-project-menu .tr-project-input .tr-icon-button {
+  display: inline-grid;
+  gap: 0;
+  min-height: 0;
+  padding: 0;
+}
+
+.tr-project-header .tr-page-title {
+  flex-wrap: nowrap;
+  align-items: flex-start;
+}
+
+.tr-project-header h1 {
+  display: -webkit-box;
+  min-width: 0;
+  padding: 2px 0;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.tr-project-header .tr-project-field {
+  flex: 1;
+  max-width: 480px;
+  margin-right: auto;
+  padding: 0;
+}
+
+/* As high as the button beside it, so that the list below stays in its place. */
+.tr-project-header .tr-project-input {
+  height: 36px;
+}
+
+/* The number comes later, and nothing moves then. */
+.tr-project-header .tr-project-count {
+  min-height: 20px;
+  font-variant-numeric: tabular-nums;
+}
+
+.tr-project-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 24px;
+}
+
+.tr-dialog .tr-field-error {
+  padding: 12px 0 0;
+}

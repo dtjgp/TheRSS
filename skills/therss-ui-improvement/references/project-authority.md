@@ -15,7 +15,7 @@ When sources disagree, prefer executable behavior, typed state, tests, current s
 ## Product Invariants
 
 - TheRSS is a single-user, local-first academic discovery desktop application.
-- Discover, Saved, Settings, Data Analytics, Sources, and local search are product surfaces, not marketing sections.
+- The product surfaces are 今日, 周报, 发现, 资料库, 统计 and 设置, with one reading pane and one search field. None of them is a marketing section.
 - Compact list-detail scanning, per-source outcomes, provenance, cancellation, retry, and confirmation-gated writes are intentional.
 - SQLite owns operational state. Renderer code receives typed preload data and no filesystem, process, database, or secret access.
 - Source and model content is untrusted and evidence-bounded.
@@ -34,9 +34,8 @@ For every non-trivial or user-visible change:
 ## Current Stack
 
 - Electron + Vite + TypeScript owns the application lifecycle and typed services.
-- AppKit is the primary macOS interface: the existing presentation bridge renders native controls, lists, scroll views, split views, menus and sheets. Follow [ADR 0011](../../../docs/decisions/0011-complete-appkit-interface.md) and the native source, not Web recipes.
-- Native system fonts, SF Symbols, semantic colors and accessibility labels remain authoritative. Respect reduced motion, increased contrast and reduced transparency through supported platform behavior.
-- React with project-native CSS and Lucide is the Web fallback. Keep its existing tokens, light/dark mode, focus, forced colors and reduced-motion behavior.
-- Both surfaces consume the same typed application state and preserve provenance, keyboard navigation and bounded feedback.
+- One React interface with its own entry, CSS variables, components, bundled font, Material Symbols and one copy module for each language. Follow [ADR 0014](../../../docs/decisions/0014-single-web-interface.md) and the [specification](../../../docs/UNIFIED_UI_SPEC.md).
+- Electron main owns the system menu, folder pickers and confirmations.
+- The interface preserves provenance, keyboard navigation, light and dark themes, forced colors, reduced motion and bounded feedback.
 
 Treat a new design system, animation library, font, icon family, or styling framework as a dependency and architecture decision, not as visual polish.

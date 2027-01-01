@@ -1,8 +1,8 @@
-import { parseNativeGlassEvent } from '../shared/nativeGlass'
 import { contextBridge, ipcRenderer } from 'electron'
 import type { TheRSSApi } from '../shared/api'
-import { IPC_CHANNELS, isAppCommand } from '../shared/ipc'
-import { isSystemAccentName } from '../shared/appearance'
+import type { LibraryApi } from '../shared/library'
+import { IPC_CHANNELS, LIBRARY_CHANNELS, UNIFIED_CHANNELS, isAppCommand } from '../shared/ipc'
+import type { LeaveMessage, UnifiedApi } from '../shared/unifiedSettings'
 import type { DiscoverRunProgress } from '../shared/discover'
 
 const DISCOVER_RUN_ID_PATTERN = /^[A-Za-z0-9:_-]{1,100}$/u
@@ -63,22 +63,20 @@ function parseDiscoverProgress(value: unknown): DiscoverRunProgress | null {
   return progress as unknown as DiscoverRunProgress
 }
 
+function isLeaveMessage(value: unknown): value is LeaveMessage {
+  if (typeof value !== 'object' || value === null) return false
+  const { kind, requestId } = value as Record<string, unknown>
+  return (
+    (kind === 'ask' || kind === 'resume') &&
+    typeof requestId === 'string' &&
+    requestId.length > 0 &&
+    requestId.length <= 100
+  )
+}
+
+const { leave, answerLeave, ...unifiedCalls } = UNIFIED_CHANNELS
+
 const api: TheRSSApi = {
-  nativeGlass: {
-    getStatus: () => ipcRenderer.invoke(IPC_CHANNELS.nativeGlassStatus),
-    present: (state) => ipcRenderer.invoke(IPC_CHANNELS.nativeGlassPresent, state),
-    focus: (edge, revision) =>
-      ipcRenderer.invoke(IPC_CHANNELS.nativeGlassFocus, { edge, revision }),
-    release: () => ipcRenderer.invoke(IPC_CHANNELS.nativeGlassRelease),
-    onEvent: (listener) => {
-      const handle = (_event: Electron.IpcRendererEvent, input: unknown) => {
-        const event = parseNativeGlassEvent(input)
-        if (event) listener(event)
-      }
-      ipcRenderer.on(IPC_CHANNELS.nativeGlassEvent, handle)
-      return () => ipcRenderer.removeListener(IPC_CHANNELS.nativeGlassEvent, handle)
-    }
-  },
   onAppCommand: (listener) => {
     const handleCommand = (_event: Electron.IpcRendererEvent, command: unknown) => {
       if (isAppCommand(command)) listener(command)
@@ -86,25 +84,9 @@ const api: TheRSSApi = {
     ipcRenderer.on(IPC_CHANNELS.appCommand, handleCommand)
     return () => ipcRenderer.removeListener(IPC_CHANNELS.appCommand, handleCommand)
   },
-  showContextMenu: (target) => ipcRenderer.invoke(IPC_CHANNELS.showContextMenu, target),
-  getSystemAccent: () => ipcRenderer.invoke(IPC_CHANNELS.getSystemAccent),
-  onSystemAccentChange: (listener) => {
-    const handleAccent = (_event: Electron.IpcRendererEvent, accent: unknown) => {
-      listener(isSystemAccentName(accent) ? accent : null)
-    }
-    ipcRenderer.on(IPC_CHANNELS.systemAccentChanged, handleAccent)
-    return () => ipcRenderer.removeListener(IPC_CHANNELS.systemAccentChanged, handleAccent)
-  },
-  getDashboard: () => ipcRenderer.invoke(IPC_CHANNELS.getDashboard),
+  getSourceHealth: (...args) => ipcRenderer.invoke(IPC_CHANNELS.getSourceHealth, ...args),
   getSourceContent: (source) => ipcRenderer.invoke(IPC_CHANNELS.getSourceContent, source),
   refreshSourceContent: (source) => ipcRenderer.invoke(IPC_CHANNELS.refreshSourceContent, source),
-  getInterestProfile: () => ipcRenderer.invoke(IPC_CHANNELS.getInterestProfile),
-  saveInterestProfile: (profile) => ipcRenderer.invoke(IPC_CHANNELS.saveInterestProfile, profile),
-  refresh: () => ipcRenderer.invoke(IPC_CHANNELS.refresh),
-  searchLocal: (query, scope) =>
-    scope === undefined
-      ? ipcRenderer.invoke(IPC_CHANNELS.searchLocal, query)
-      : ipcRenderer.invoke(IPC_CHANNELS.searchLocal, query, scope),
   getLocalResearch: (target) => ipcRenderer.invoke(IPC_CHANNELS.getLocalResearch, target),
   onDiscoverProgress: (listener) => {
     const handleProgress = (_event: Electron.IpcRendererEvent, progress: unknown) => {
@@ -121,19 +103,14 @@ const api: TheRSSApi = {
   cancelDiscover: (runId) =>
     ipcRenderer.invoke(IPC_CHANNELS.cancelDiscover, assertDiscoverRunId(runId)),
   getLatestDiscover: () => ipcRenderer.invoke(IPC_CHANNELS.getLatestDiscover),
-  getAnalytics: () => ipcRenderer.invoke(IPC_CHANNELS.getAnalytics),
-  saveDiscoverResult: (sessionId, itemId) =>
-    ipcRenderer.invoke(IPC_CHANNELS.saveDiscoverResult, sessionId, itemId),
-  setTriageState: (id, state) => ipcRenderer.invoke(IPC_CHANNELS.setTriageState, id, state),
+  // The main process checks the complete argument list, so nothing is dropped here.
+  getRecentDiscover: (...args) => ipcRenderer.invoke(IPC_CHANNELS.getRecentDiscover, ...args),
+  findLocalPaper: (...args) => ipcRenderer.invoke(IPC_CHANNELS.findLocalPaper, ...args),
+  shareLink: (...args) => ipcRenderer.invoke(IPC_CHANNELS.shareLink, ...args),
   getSavedSourceUpdate: (id) => ipcRenderer.invoke(IPC_CHANNELS.getSavedSourceUpdate, id),
   applySavedSourceUpdate: (request) =>
     ipcRenderer.invoke(IPC_CHANNELS.applySavedSourceUpdate, request),
   getModelProvider: () => ipcRenderer.invoke(IPC_CHANNELS.getModelProvider),
-  saveModelProvider: (input) => ipcRenderer.invoke(IPC_CHANNELS.saveModelProvider, input),
-  testModelProvider: (input) => ipcRenderer.invoke(IPC_CHANNELS.testModelProvider, input),
-  clearModelProviderCredential: () => ipcRenderer.invoke(IPC_CHANNELS.clearModelProviderCredential),
-  setSettingsDirty: (isDirty) => ipcRenderer.send(IPC_CHANNELS.setSettingsDirty, isDirty),
-  confirmDiscardSettings: () => ipcRenderer.invoke(IPC_CHANNELS.confirmDiscardSettings),
   getDiscoverPersonalizationSettings: () =>
     ipcRenderer.invoke(IPC_CHANNELS.getDiscoverPersonalizationSettings),
   saveDiscoverPersonalizationPrompt: (prompt) =>
@@ -164,15 +141,39 @@ const api: TheRSSApi = {
     ipcRenderer.invoke(IPC_CHANNELS.cancelLlmWikiInboxCapture, { previewId }),
   getLatestLlmWikiInboxCapture: (itemId) =>
     ipcRenderer.invoke(IPC_CHANNELS.getLatestLlmWikiInboxCapture, itemId),
-  getLlmWikiDaily: () => ipcRenderer.invoke(IPC_CHANNELS.getLlmWikiDaily),
-  openLlmWikiDaily: (request) => ipcRenderer.invoke(IPC_CHANNELS.openLlmWikiDaily, request),
-  getLlmWikiStatus: (request) => ipcRenderer.invoke(IPC_CHANNELS.getLlmWikiStatus, request),
   getLlmWikiStatuses: (request) => ipcRenderer.invoke(IPC_CHANNELS.getLlmWikiStatuses, request),
   openLlmWikiNote: (arxivId) => ipcRenderer.invoke(IPC_CHANNELS.openLlmWikiNote, arxivId),
-  getLlmWikiSettings: () => ipcRenderer.invoke(IPC_CHANNELS.getLlmWikiSettings),
-  saveLlmWikiVaultPath: (vaultPath) =>
-    ipcRenderer.invoke(IPC_CHANNELS.saveLlmWikiVaultPath, vaultPath),
-  chooseLlmWikiVaultFolder: () => ipcRenderer.invoke(IPC_CHANNELS.chooseLlmWikiVaultFolder)
+  chooseLlmWikiVaultFolder: () => ipcRenderer.invoke(IPC_CHANNELS.chooseLlmWikiVaultFolder),
+  getReaderConfig: () => ipcRenderer.invoke(IPC_CHANNELS.getReaderConfig),
+  saveReaderSettings: (settings) => ipcRenderer.invoke(IPC_CHANNELS.saveReaderSettings, settings),
+  confirmReaderRoot: (token) => ipcRenderer.invoke(IPC_CHANNELS.confirmReaderRoot, token),
+  chooseReaderFolder: () => ipcRenderer.invoke(IPC_CHANNELS.chooseReaderFolder),
+  readReaderReport: (request) => ipcRenderer.invoke(IPC_CHANNELS.readReaderReport, request),
+  openReaderInObsidian: (request) => ipcRenderer.invoke(IPC_CHANNELS.openReaderInObsidian, request),
+  // The main process checks the complete argument list, so nothing is left out here.
+  library: Object.fromEntries(
+    Object.entries(LIBRARY_CHANNELS).map(([method, channel]) => [
+      method,
+      (...args: unknown[]) => ipcRenderer.invoke(channel, ...args)
+    ])
+  ) as unknown as LibraryApi,
+  // The main process checks every argument, and the page checks each reply.
+  unified: {
+    ...(Object.fromEntries(
+      Object.entries(unifiedCalls).map(([method, channel]) => [
+        method,
+        (...args: unknown[]) => ipcRenderer.invoke(channel, ...args)
+      ])
+    ) as unknown as Omit<UnifiedApi, 'onLeave' | 'answerLeave'>),
+    onLeave: (listener) => {
+      const handle = (_event: Electron.IpcRendererEvent, message: unknown) => {
+        if (isLeaveMessage(message)) listener(message)
+      }
+      ipcRenderer.on(leave, handle)
+      return () => ipcRenderer.removeListener(leave, handle)
+    },
+    answerLeave: (answer) => ipcRenderer.send(answerLeave, answer)
+  }
 }
 
 contextBridge.exposeInMainWorld('therss', api)

@@ -1,6 +1,56 @@
 # TheRSS Product Capability
 
-## Capability
+This document describes version 0.7.0, which is not published. It has one interface. The interfaces of earlier
+versions are not in the source or in the packages. To use one again, go back to an earlier version: the
+application that the installation kept, or the published version 0.5.0
+([steps](docs/LOCAL_UPDATE.md#退回上一个版本)). `GOALS.md` records the state of the milestones.
+
+## Unified interface
+
+TheRSS is one window for reading daily and weekly research reports, searching research sources, and keeping
+a personal library. Its texts are Chinese by default or English. Decisions, stages and visual rules are in
+[ADR 0014](docs/decisions/0014-single-web-interface.md),
+[ADR 0015](docs/decisions/0015-library-identity-and-merge.md) and the
+[unified interface specification](docs/UNIFIED_UI_SPEC.md). The
+[approved plan](docs/audits/2026-12-27-unified-ui/PLAN_DRAFT.md) maps every function of the earlier
+interfaces to its new place.
+
+| Surface           | Content                                                                                                                                                        |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 今日 (first page) | Daily report editions with date, scan outcome, relevance and unread filters, and the complete report                                                           |
+| 周报              | Weekly report editions with links to related daily editions                                                                                                    |
+| 发现              | Explicit multi-source search with plan, progress, cancellation, retry and per-source outcomes                                                                  |
+| 资料库            | Saved, to-read, analyzed and dismissed items and projects from all sources and dates, with paging; type filters are all, papers, code and models, and articles |
+| 统计              | Local result and analysis counts; counts of the Today page of earlier versions are labeled as historical data                                                  |
+| Reading pane      | Opens every paper on the right with four tabs: 阅读, 关联, 摘记, 分析                                                                                          |
+| Search field      | One field in the top bar for local records                                                                                                                     |
+| 设置              | Sources, reading material, analysis, connections and appearance, in the same window                                                                            |
+
+The unified interface can also refresh one source. This never changes an item that is saved or
+analyzed. The switch for MCP, analyses without a model and two more kinds of analysis are not offered
+(decisions J1, J3 and J5).
+
+Rules:
+
+- The language is a setting and does not follow the system. A new analysis is written in the language of the
+  interface; earlier analyses are neither translated nor repeated.
+- One copy of the application runs for each data folder. A second start shows the window of the first.
+- On first use, 今日 only explains how to choose a report folder. TheRSS reads no report file until the
+  user selects or confirms a folder.
+- To-read contains only items that the user adds. Unread is a separate reading state.
+- A tab that cannot be used for a paper says why.
+- Sources keep the existing five presentation groups. A source switch changes the default selection
+  for new searches; it is not a network switch.
+- Evidence, confirmation, privacy and secret rules in this document apply without change. Vault
+  writes still need a preview and a system confirmation.
+- There is one window. Records and settings have no windows of their own, and records cannot be dragged to
+  other applications. Sharing remains.
+- The data tables of earlier versions stay. Version 0.7.0 does not change the schema, so version 0.6.0 can open
+  the same data.
+- There is no filter of sources by level or research direction, and no separate list of the last 50
+  analyses. 资料库 → 已分析 and the records in the tab 分析 replace the list.
+
+## Capability (current)
 
 TheRSS enables a single research user to save an optional Personal Prompt, express a research
 question in natural language, ask a configured model, Codex, or Claude Code to expand that context
@@ -27,11 +77,10 @@ provenance without copying secrets.
   verifies the `therss-inbox-capture` governance scope in `Automation_Runtime_Scopes.json`, shows
   exact intended paths and a `metadata-only` evidence boundary, and writes only after native OS
   confirmation under an active `automation_runtime.py` lease.
-- The Discover and Saved paper readers show the last checked llm-wiki membership state from bounded local
-  paper metadata, and Discover/Saved result lists surface bounded batch-read `llm-wiki` status badges
-  and filters. Membership distinguishes record-only, linked note, missing note, ambiguous identity,
+- The reading pane shows the last checked llm-wiki membership state from bounded local paper metadata, and
+  the lists of 发现 and 资料库 can be filtered by it. Membership distinguishes record-only, linked note, missing note, ambiguous identity,
   unavailable and no matching record. Recheck refreshes the observation, and a confirmed promotion
-  write rechecks the affected main-window reader. Open in Obsidian resolves
+  write rechecks the open paper. Open in Obsidian resolves
   and validates the existing note or paper record again in main. No note-body indexing or vault
   write is part of this read-only handoff.
 - Semantic expansion search exposes the executed terms and per-source outcome instead of presenting opaque model answers as search evidence.
@@ -53,93 +102,59 @@ provenance without copying secrets.
 - Account login and cross-device synchronization are deferred until the user explicitly reopens that product decision.
 - The initial release must not depend on a paid Apple Developer Program membership.
 
-## Current initial surfaces
+## Current surfaces
 
-The market-readiness native refinement adds stable non-shifting feedback, explicit runner recovery,
-top-level reading actions, inspectable source metadata, single-pane reading with a retained list on
-narrow windows, local search that reopens exact local records, inline provider-field errors and safe
-empty-filter recovery. Source lookup inside the picker never changes the research question. Native
-daily-value tables preserve every displayed count. Stored analyses distinguish loading and source
-freshness from a verified empty result. Public signing and distribution remain separate release gates.
+1. **今日** — the first page. It shows one daily report edition from the folder that the user selected, with its
+   date, scan outcome and counts, filters for relevance and unread papers, and the complete report. An
+   edition without papers, a missing or unreadable edition and a failed read each have their own
+   explanation; an unavailable announcement is not presented as an absence of relevant papers.
+2. **周报** — weekly report editions, with links to the related daily editions and a way back. An entry can
+   name its daily edition by date. Otherwise the page infers it only when exactly one daily edition in the
+   review window lists the paper.
+3. **发现** — the semantic expansion search through the configured model provider, Codex CLI or Claude Code.
+   - The user can search any subset of the 22 sources. A new search starts from the stored default; a change
+     for one search never changes the default. Search always needs an explicit action.
+   - During a run the page shows the stage and the number of completed sources. A run can be canceled
+     without waiting for a hanging source. A retry covers only failed, partial or canceled sources, uses the
+     stored plan and does not call the planner again.
+   - The stored results can be filtered by type, time and `llm-wiki` state and sorted by relevance or date
+     without running the model or the adapters again. The plan and the outcome of each source stay
+     inspectable. When the question differs from the last search, the page says so.
+4. **资料库** — one row for each work from all sources and dates, in the tabs 待读, 收藏, 已分析 and 已忽略, with
+   filters for type and `llm-wiki` state, paging, projects and undo. An explicit update can adopt a newer
+   local search result for a saved item. It makes no network or model call, keeps the saved time and all
+   analyses, and marks an analysis of changed content as out of date.
+5. **统计** — searches, returned records and stored analyses for 7, 30 or 90 local calendar days, as a chart and
+   as a table with the same values. Returned records include repeated searches and are not unique papers.
+   The counts of the Today page of earlier versions are separate and never added.
+6. **Reading pane** — opens every paper on the right with four tabs. 阅读 has the abstract, the report text and the
+   paper information. 关联 has the editions that contain the paper and its relations, each with its evidence.
+   摘记 has the notes of the user. 分析 starts an analysis and shows earlier ones with their provenance; an
+   analysis whose source changed is labeled and never rewritten.
+7. **Search field** — ⌘F or ⌘K searches daily papers, saved items, search results, notes, projects and
+   analyses in local SQLite, without a model, an embedding, telemetry or a network request. All scopes
+   together show up to 5 rows for each group, and one scope up to 50. The list says when more records match.
+8. **设置** — five tabs in the same window:
+   - 信息源: the 22 sources in five groups with the latest recorded outcome, its time and its reason, the
+     default sources of new searches, and the refresh of one source. Opening a source shows local content of
+     the last 30 days. Recorded status is separate from stored content.
+   - 阅读资料: the report folder, the format, and daily, weekly and note reading. TheRSS reads nothing before the
+     user selects or confirms a folder, and never changes the files. In automatic mode it prefers versioned
+     JSON, uses Markdown only when that date has no JSON, and stops at a malformed JSON file.
+   - 分析: the Personal Prompt (研究背景), the default runner, and one model service. A saved key can be replaced
+     or cleared and is never shown again. A connection test uses the saved settings and returns a classified
+     result.
+   - 连接: the `llm-wiki` folder with the order environment, chosen folder, default; its read-only check; the
+     handoff to Obsidian; and the description of MCP.
+   - 外观: theme and language. The zoom is in the menu.
 
-1. **Discover** — the primary semantic expansion search through the configured model provider,
-   Codex CLI, or Claude Code. The user can search any subset of all 22 deployed sources. The
-   sources for this search start from the stored default (My sources) and can be changed for one
-   search with Apply to this search, which never changes the default; a stored session never
-   replaces them. Search still requires an explicit Search action. The user can inspect the
-   executed plan and each source outcome, filter the persisted result session by record type or
-   `llm-wiki` membership state, and apply time-range or newest-first sorting without rerunning the
-   model or adapters. The research question remains directly editable after
-   a search, with unsubmitted changes distinguished from the current result session. Source selection
-   is summarized until requested; after a
-   run, ranked records occupy a resizable list-detail workspace with compact scan rows, roving
-   keyboard selection, independently scrollable list/detail panes, and a collapsed
-   plan/provenance/source-outcome inspector below it. Every selected result has a reversible
-   outline/filled Saved star; paper records additionally expose a user-initiated L1 analysis action
-   without implicitly saving the paper. arXiv papers also expose the separately confirmed llm-wiki
-   promotion action, while non-paper records expose the separately confirmed llm-wiki Inbox capture
-   action. An active run exposes a three-stage Plan query -> Search selected sources ->
-   Assemble session pipeline with native source progress and the latest completed-source outcome;
-   the terminal Search details summary retains the source and record counts. A run can be canceled
-   without waiting for a hanging source and can retry only failed, partial, or canceled sources from
-   the persisted plan without invoking the planner again.
-2. **Saved** — one persisted shelf for explicitly retained research signals from every active
-   source, with list-level `llm-wiki` status badges and filters. A selected saved arXiv paper can
-   enter the same llm-wiki preview/confirmation workflow, and a selected non-paper item can enter
-   the confirmation-gated llm-wiki Inbox capture workflow.
-   An explicit update can adopt a newer local Discover snapshot for the same record, preserving
-   Saved time and immutable analysis history. It performs no network or model call; changed
-   source content makes prior analysis stale.
-3. **Settings** — three focused panes for Personal Prompt, one model provider profile (plus local
-   Codex/Claude availability), and Knowledge Base (configured `llm-wiki` vault folder with
-   `env > custom > default` precedence, ancestor-symlink-safe root validation, and read-only vault
-   diagnostics with remediation hints). On the native route Settings is a separate window (Command-comma),
-   not a sidebar workspace: a preference toolbar selects the pane, unsaved edits are confirmed
-   before the window closes, and a save there updates the workspace window. Provider drafts can be tested explicitly before saving; connection
-   results are classified without returning credentials, and a saved credential can be replaced or
-   cleared explicitly.
-4. **Data Analytics** — a secondary local utility for Discover result-volume reporting, preserved
-   historical Today volume, and a provenance-bearing ledger of deeply analyzed research signals.
-   Historical artifacts can be reopened by ID as bounded plain text; their stored source hash is
-   compared with the current local record and labeled current, stale, source-missing, or legacy.
-5. **Sources** — a secondary searchable directory containing only the 22 retained sources, with
-   full research-area labels, dated registry provenance, and the latest locally recorded source or
-   Discover outcome with its time, context and bounded reason. Failed and partial observations are
-   distinct and have an explicit filter; global navigation does not show a persistent attention badge.
-   My sources edits the default sources of new Discover searches in local SQLite, shared by both
-   routes. Saving starts no search and does not hide Saved items, old results, browsing or refresh;
-   it is not a network switch. The first default comes once from the latest searched session, or
-   all 22 sources; new sources are not added automatically.
-   No query matches is a normal outcome, and recorded status is separate from cached content. Selecting a source opens an in-app rolling 30-day view;
-   arXiv shows a bounded sample by UTC submission day. It does not show the official announcement
-   batch. The larger raw catalog remains dormant versioned metadata and is not exposed or scheduled.
-6. **Find Local Research** — a Command-F overlay that filters as the user types, with a short
-   debounce and no separate submit step. It searches bounded fields across Saved items,
-   persisted Discover sessions, and analysis content in local SQLite. It uses no model, embedding,
-   telemetry, or network request. On the native route a click or Return opens a result in TheRSS;
-   the Web fallback opens the original link. On the native route a scope control limits the query
-   itself to Saved items, search sessions or analyses (up to 50 records); All keeps up to 25
-   records of each kind and 50 in total. Both routes state when the query layer found more
-   matches than it lists.
+Report and note text is rendered as declarative elements from a bounded document model. Source scripts never
+execute, and links in report text do not become navigable. Report reading is isolated for each report source.
+A report never starts a model, a schedule or a vault write.
 
-**Daily Papers** is a secondary view in Discover on both desktop routes. It reads the existing
-llm-wiki Daily ArXiv Scan shortlist on demand, preferring the versioned JSON v1 export
-(`ArXiv_Daily_<date>.json`, strictly schema-validated and fail-closed on corruption) and smoothly
-falling back to the legacy Markdown digest (`ArXiv_Daily_<date>.md`) when no JSON export exists.
-It shows the requested date, the displayed edition,
-the scan outcome, and the reported selection and screening counts. A previous edition is explicitly
-dated. Paper rows retain the scan's reading priority and any recorded reason. An edition without
-papers, a missing or unreadable edition, and a failed read each have a short explanation from the
-scan record; an unavailable announcement batch is not presented as an absence of relevant papers.
-Refresh rereads the local scan result and does not run the scan. The user can open the
-exact digest or an identity-checked paper note in Obsidian, or open the official arXiv page. Returning
-to Discover restores the search draft. No model, separate schedule, paper import, or vault write is
-triggered by this view.
-
-Dedicated full-item reading, source weighting, background refresh, and in-app update controls
-remain later surfaces. Legacy Interest profiles,
-daily-inbox records, and Today analytics remain stored for compatibility but are not current
-navigation surfaces or implicit launch actions.
+Source weighting, background refresh, and in-app update controls remain later surfaces. The interest
+profiles, daily-inbox records and Today counts of earlier versions remain stored, but no page edits them and
+nothing starts from them at launch. 今日 shows report editions; it does not restore that inbox.
 
 ## Lifecycle
 
@@ -165,10 +180,10 @@ Non-paper Inbox capture remains a separate governed branch:
 
 ## Initial success metrics
 
-- The complete intent-to-plan-to-results-to-Saved critical path works using deterministic fixtures and live opt-in sources.
+- The complete path from question to plan, results and library works using deterministic fixtures and live opt-in sources.
 - Every displayed item has a stable source identifier and at least one visible match reason.
 - Duplicate URLs or sufficiently specific titles do not appear twice across active sources in the same inbox.
-- A missing or failing configured model provider does not erase prior Discover sessions or Saved data; detected local Codex/Claude runners remain explicit alternatives.
+- A missing or failing configured model provider does not erase prior Discover sessions or library data; detected local Codex/Claude runners remain explicit alternatives.
 - Discover rejects invalid model-generated plans before any source request, distinguishes complete,
   partial, empty, failed, and canceled outcomes per selected source, and never silently treats a
   browse-only source's unrelated recent records as semantic matches. Retrying a partial run reuses
@@ -177,13 +192,11 @@ Non-paper Inbox capture remains a separate governed branch:
   the composed planner input is versioned and hashed, and historical provenance records only
   whether personalization was applied. The persisted generated plan remains inspectable derived
   evidence and can reflect terms from the profile.
-- Data Analytics retains historical Today refresh volume separately from explicit Discover volume,
-  derives deep-analysis history only from persisted artifacts, reopens immutable historical
-  content, and labels source-hash mismatches without rewriting old evidence.
-- Local unified search is parameterized, bounded to 50 results and local indexed data, and never
-  calls a source adapter, model provider, or local agent. A chosen scope is applied in the query,
-  and truncation is reported only when more matching records exist.
-- The Sources directory and Discover selector expose exactly 22 unique retained HTTPS sources
+- 统计 keeps the returned records of searches separate from the counts of the earlier Today page and counts
+  analyses only from stored artifacts. Historical analyses stay immutable, and a changed source is labeled.
+- The local search is parameterized, bounded and limited to this computer. It never calls a source adapter,
+  a model provider or a local agent, and it reports more matches only when they exist.
+- 设置 → 信息源 and 发现 expose exactly 22 unique retained HTTPS sources
   (A=7, B=15, C=0) that passed the dated deployment-verification gate; current recorded health and
   observation time remain separate, and deferred catalog entries are absent from the product surface.
 - No live external service is required for automated tests.
@@ -206,20 +219,8 @@ diagnostics, Daily Papers JSON v1 contract ingestion with Markdown fallback, con
 non-paper Inbox capture (`P1-3`), and structural hotspot modularization. Current delivery evidence
 and next steps are tracked in `GOALS.md` and `docs/audits/2026-11-27-v0.5.0-prerelease/REPORT.md`.
 
-## macOS presentation
-
-On macOS26+, the working interface uses native AppKit controls for all five workspaces, reading, settings, search and promotion dialogs. Electron hosts existing application services. The explicit `THERSS_UI=web` compatibility route retains its own regression suite; it is not native-completion evidence. Both routes share the same validated window application contract, SQLite state, runners and promotion ownership rules.
-
-The native Discover workspace restores result-bearing sessions and finishes successful/partial
-searches with a compact query summary. Edit search restores the complete draft and keyboard focus;
-Done editing keeps unsubmitted changes and labels them separately from the persisted result intent.
-Failed, canceled and empty searches keep their editing/recovery controls available.
-
-The retained sources have five presentation groups shared by the Discover picker and Sources
-directory filter: papers/literature, code/models, research organizations, technology/communities,
-and business/policy. Group selection never changes adapter capabilities or triggers retrieval.
-
-Native Analytics shows daily activity from the existing local history, with separate selectable
-series for Discover returned records, legacy Today returned records and stored analyses. Exact
-daily values remain available. Record counts include repeat searches; absent activity is explicit
-and never presented as proof of source availability or as unique-paper counts.
+The source of version 0.7.0 follows that release and is not published. Version 0.6.0 added the report reader,
+the unified interface, its language setting, the library and a safer first upgrade. Version 0.7.0 removes the
+earlier interfaces; its data tables are those of 0.6.0. The separate test package `TheRSS Test.app` has its own
+data. `GOALS.md` records milestone status, and the
+[M5 report](docs/audits/2026-12-27-unified-ui/M5_REPORT.md) has the evidence and the known limits.

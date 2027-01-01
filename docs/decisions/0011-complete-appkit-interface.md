@@ -1,7 +1,8 @@
 # ADR 0011: Complete AppKit working interface
 
-- Status: Accepted; complete native workflow and component gates passed.
+- Status: Superseded by [ADR 0014](0014-single-web-interface.md), including its secret-submission path. Version 0.7.0 does not contain this interface.
 - Date: 2026-09-06
+- Superseded on: 2027-01-01, when milestone M5-1 was accepted. The text below is history.
 - Scope authority: user explicitly selected the entire interface, including forms, lists, content and dialogs. This supersedes ADR 0010's retained React content for the supported macOS working interface.
 
 ## Decision

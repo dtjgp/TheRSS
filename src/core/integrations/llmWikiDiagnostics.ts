@@ -3,23 +3,25 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import {
   LLM_WIKI_VAULT_PATH_MAX_LENGTH,
-  llmWikiVaultDiagnosticsSchema,
   llmWikiVaultPathSchema,
   type LlmWikiDiagnosticCheck,
-  type LlmWikiVaultDiagnostics,
   type LlmWikiVaultOrigin
 } from '../../shared/llmWikiSettings'
+import type { WikiDiagnostics } from '../../shared/unifiedSettings'
 import { validateSafeVaultRoot, type VaultRootFs } from './llmWikiVaultPaths'
 
 const REQUIRED_FILES = ['AGENTS.md', '_schema.md'] as const
 const PAPER_DIRECTORIES = ['raw/paper_records', 'Literature/Paper_Notes'] as const
 
-export interface LlmWikiVaultLocation {
+/** The test package has no default folder. Every other application has one. */
+type DefaultPath = string | null
+
+export interface LlmWikiVaultLocation<Default extends DefaultPath = string> {
   readonly resolvedPath: string
   readonly origin: LlmWikiVaultOrigin
   readonly customPath: string | null
   readonly envOverridePath: string | null
-  readonly defaultPath: string
+  readonly defaultPath: Default
 }
 
 export type LlmWikiDiagnosticsFs = VaultRootFs
@@ -29,7 +31,7 @@ export interface LlmWikiDiagnosticsOptions {
   readonly customPath: string | null
   /** Raw THERSS_LLM_WIKI_PATH value. Callers pass it explicitly so tests stay deterministic. */
   readonly envPath: string | undefined
-  readonly defaultPath?: string
+  readonly defaultPath?: DefaultPath
   readonly now?: () => Date
   readonly fs?: LlmWikiDiagnosticsFs
 }
@@ -44,8 +46,8 @@ export function defaultLlmWikiVaultPath(): string {
 
 const UNSAFE_DISPLAY_CHARACTERS = /[\p{Cc}\p{Cf}]/gu
 
-interface ResolvedVaultState {
-  readonly location: LlmWikiVaultLocation
+interface ResolvedVaultState<Default extends DefaultPath> {
+  readonly location: LlmWikiVaultLocation<Default>
   readonly operationalPath: string | null
 }
 
@@ -54,11 +56,12 @@ function boundedDisplayEnvPath(raw: string): string {
   return cleaned.slice(0, LLM_WIKI_VAULT_PATH_MAX_LENGTH) || '[invalid THERSS_LLM_WIKI_PATH]'
 }
 
-function resolveVaultState(input: {
+/** Null when no folder is selected and there is no default one. */
+function resolveVaultState<Default extends DefaultPath>(input: {
   readonly customPath: string | null | undefined
   readonly envPath: string | undefined
-  readonly defaultPath: string
-}): ResolvedVaultState {
+  readonly defaultPath: Default
+}): ResolvedVaultState<Default> | null {
   const customPath = llmWikiVaultPathSchema.parse(input.customPath ?? null)
   const rawEnv = input.envPath
   if (rawEnv !== undefined && rawEnv.trim().length > 0) {
@@ -94,11 +97,19 @@ function resolveVaultState(input: {
       operationalPath: customPath
     }
   }
+  if (input.defaultPath === null) return null
   const parsedDefault = llmWikiVaultPathSchema.safeParse(input.defaultPath)
   return {
     location: { ...base, resolvedPath: input.defaultPath, origin: 'default' },
     operationalPath: parsedDefault.success ? parsedDefault.data : null
   }
+}
+
+function requireSelected<Default extends DefaultPath>(
+  state: ResolvedVaultState<Default> | null
+): ResolvedVaultState<Default> {
+  if (!state) throw new Error('No llm-wiki vault folder is selected.')
+  return state
 }
 
 /** Precedence: a non-blank THERSS_LLM_WIKI_PATH, then the saved custom folder, then the default. */
@@ -107,16 +118,16 @@ export function resolveLlmWikiVaultLocation(input: {
   readonly envPath: string | undefined
   readonly defaultPath: string
 }): LlmWikiVaultLocation {
-  return resolveVaultState(input).location
+  return requireSelected(resolveVaultState(input)).location
 }
 
 /** Fail-closed operational root resolver for Library, Daily, and Promotion services. */
 export function resolveOperationalLlmWikiVaultRoot(input: {
   readonly customPath: string | null | undefined
   readonly envPath: string | undefined
-  readonly defaultPath: string
+  readonly defaultPath: DefaultPath
 }): string {
-  const { location, operationalPath } = resolveVaultState(input)
+  const { location, operationalPath } = requireSelected(resolveVaultState(input))
   if (!operationalPath) {
     throw new Error(
       location.origin === 'env'
@@ -176,7 +187,7 @@ function rootRemediation(origin: LlmWikiVaultOrigin): string {
 }
 
 async function checkRoot(
-  location: LlmWikiVaultLocation,
+  location: LlmWikiVaultLocation<DefaultPath>,
   operationalPath: string | null,
   fsOps: LlmWikiDiagnosticsFs
 ): Promise<{ check: LlmWikiDiagnosticCheck; realRoot: string | null }> {
@@ -254,17 +265,22 @@ async function checkGroup(
   }
 }
 
-/** Read-only vault check for Settings. It never creates, changes, or follows vault paths. */
-export async function diagnoseLlmWikiVault(
+/**
+ * Read-only vault check for the settings page. It never creates, changes, or follows vault paths.
+ * Null, without any file access, when no folder is selected.
+ */
+export async function inspectLlmWikiVault(
   options: LlmWikiDiagnosticsOptions
-): Promise<LlmWikiVaultDiagnostics> {
+): Promise<WikiDiagnostics | null> {
   const now = options.now ?? (() => new Date())
   const fsOps = options.fs ?? DEFAULT_FS
-  const { location, operationalPath } = resolveVaultState({
+  const state = resolveVaultState({
     customPath: options.customPath,
     envPath: options.envPath,
-    defaultPath: options.defaultPath ?? defaultLlmWikiVaultPath()
+    defaultPath: options.defaultPath === undefined ? defaultLlmWikiVaultPath() : options.defaultPath
   })
+  if (!state) return null
+  const { location, operationalPath } = state
   const checks: LlmWikiDiagnosticCheck[] = []
   if (location.origin === 'env' && location.customPath) {
     checks.push({
@@ -312,10 +328,5 @@ export async function diagnoseLlmWikiVault(
     : checks.some((check) => check.status === 'error')
       ? 'incomplete'
       : 'ready'
-  return llmWikiVaultDiagnosticsSchema.parse({
-    ...location,
-    status,
-    checkedAt: now().toISOString(),
-    checks
-  })
+  return { ...location, status, checkedAt: now().toISOString(), checks }
 }

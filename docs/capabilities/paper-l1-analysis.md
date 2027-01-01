@@ -2,16 +2,20 @@
 
 ## User outcome
 
-When a Discover result or selected Saved record is typed as a paper, the user can invoke the
-configured model, Codex CLI, or Claude Code through an explicit Analyze action. Discover expands the
-resulting artifact in the result card; Saved places it immediately after the discovery summary. Both
-surfaces use the same evidence-bounded adaptation of llm-wiki's `Paper_Note_L1` structure.
+When a search result, a report entry or a library item is a paper, the user can start an analysis with the
+configured model, Codex CLI, or Claude Code in the tab 分析 of the reading pane. The result appears there. All
+origins use the same evidence-bounded adaptation of llm-wiki's `Paper_Note_L1` structure.
 
 ## Source contract
 
 - Adapted source: the llm-wiki vault template `Templates/Paper_Note_L1.md`.
 - Source SHA-256 at adaptation time: `0e972c24237da87f02da5fc2adee750791c94cc18be4c27389aa743a4ae312c1`.
-- Persisted TheRSS prompt version: `llm-wiki-paper-l1-v1`.
+- Persisted TheRSS prompt versions: `llm-wiki-paper-l1-v3` for a request in Chinese and
+  `llm-wiki-paper-l1-v3-en` for a request in English. The saved language selects one of them when
+  Electron main receives the request.
+  A change of one prompt raises only the version of that language.
+- Earlier versions (`llm-wiki-paper-l1-v1` and `-v2`) stay recognized, so older results keep their
+  evidence level.
 - The packaged app contains a versioned prompt adaptation; it does not read or modify the user's
   vault at runtime. A later template change requires an explicit prompt-version update and tests.
 
@@ -40,24 +44,23 @@ placeholders.
   fallback; an explicit non-paper kind is never overridden.
 - Electron main and the existing `AnalysisService` own model/local-agent execution and persistence.
 - An unsaved Discover paper is materialized as a local `viewed` discovery record before analysis so
-  the artifact has a stable source row; this prerequisite does not change the visible Saved star.
+  the artifact has a stable source row; this prerequisite does not change the star.
 - Every artifact retains provider/runner, model/tool, prompt version, discovery-source hash, content,
   and timestamp in SQLite.
 - Renderer receives the existing typed artifact only. It gains no filesystem, vault, process,
   database, credential, or arbitrary-network access.
 - The result renderer supports only bounded headings, paragraphs, lists, and tables; React escapes
   the text, and model-supplied HTML is never interpreted.
-- Repositories, articles, models, datasets, and posts retain `discovery-analysis-v1`.
+- Repositories, articles, models, datasets, and posts use `discovery-analysis-v2` in Chinese and
+  `discovery-analysis-v2-en` in English. Results of `discovery-analysis-v1` stay readable.
 
 ## Interaction, failure, and rollback
 
 - Analysis remains user initiated. Merely selecting a paper never spends provider quota or starts a
   local process.
-- The Discover Analyze action is present only on typed paper results and appears immediately to the
-  right of the reversible Saved star.
-- Before analysis, the paper section explains the evidence level and the Analyze / `A` action.
-- A saved artifact from the older generic paper prompt remains visible, is not relabeled as L1, and
-  invites an explicit replacement run.
+- Before an analysis, the tab states its kind, its evidence level and that it can cost money. The menu
+  command opens the tab and never starts an analysis.
+- A saved artifact from the older generic paper prompt remains visible, and is not relabeled as L1.
 - Provider and local-agent failures keep the previous persisted artifact and existing local index;
   the renderer uses the established bounded error state.
 - No schema migration is required. Rollback means reverting prompt/UI code; existing artifacts remain
@@ -67,11 +70,10 @@ placeholders.
 
 - Unit: paper/non-paper prompt routing, required L1 sections, `[TBD]` and evidence constraints,
   model output budget, and local-agent prompt reuse.
-- Integration: paper artifacts persist `llm-wiki-paper-l1-v1` for model and local-agent runners.
-- Renderer: Discover exposes a paper-only Analyze action without auto-saving, while both Discover
-  and Saved render accessible L1 artifact regions.
-- Electron E2E: the fixture verifies the independently scrollable result region, outline/filled star
-  transitions, paper-only analysis, and the provenance-bearing L1 result.
+- Integration: paper artifacts persist the prompt version of the language of the request for model
+  and local-agent runners. A change of the language during a run does not change the request or its version.
+- Renderer: the tab 分析 starts nothing by itself, does not save the paper, and shows accessible results.
+- Electron E2E: the fixture verifies the analysis of a paper, its provenance, and the language of the request.
 
 ## Non-goals
 

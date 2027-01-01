@@ -1,19 +1,18 @@
 import { constants } from 'node:fs'
-import { open, readdir } from 'node:fs/promises'
-import { join } from 'node:path'
+import { lstat, open, readdir } from 'node:fs/promises'
+import { dirname, join } from 'node:path'
 import {
   llmWikiArxivIdSchema,
   llmWikiBatchStatusRequestSchema,
   llmWikiBatchStatusResponseSchema,
   llmWikiLibraryStatusSchema,
-  llmWikiStatusRequestSchema,
   type LlmWikiBatchStatusRequest,
   type LlmWikiBatchStatusResponse,
-  type LlmWikiLibraryStatus,
-  type LlmWikiStatusRequest
+  type LlmWikiLibraryStatus
 } from '../../shared/llmWikiLibrary'
 import { isSafeLlmWikiRelativePath } from '../../shared/llmWikiPromotion'
 import { assertSafePathChain, assertSafeVaultRoot, vaultRootResolver } from './llmWikiVaultPaths'
+import { requireWanted, type StillWanted } from '../stillWanted'
 
 const MAX_FILES = 5_000
 const HEADER_BYTES = 16_384
@@ -26,6 +25,12 @@ type Scan = {
   entries: Entry[]
   checkedAt: string
   incomplete: boolean
+  recorded?: Promise<Recorded>
+}
+/** The recorded papers, and how each linked note was when its status was found. */
+type Recorded = {
+  readonly ids: ReadonlySet<string>
+  readonly papers: ReadonlyMap<string, { readonly stamp: string; readonly isRecorded: boolean }>
 }
 
 function scalar(value: string): string | null {
@@ -138,6 +143,67 @@ async function resolveStatus(scan: Scan, arxivId: string): Promise<LlmWikiLibrar
   }
 }
 
+/** The linked note that decides the status of a paper, when there is exactly one. */
+function noteOf(entries: readonly Entry[]): string | null {
+  try {
+    const linked = entries.find((entry) => !entry.note)?.fields.paper_note
+    return linked ? linkedNote(linked) : (entries.find((entry) => entry.note)?.path ?? null)
+  } catch {
+    return null
+  }
+}
+
+/** Changes when the note, or a folder on the way to it, is changed, moved or replaced. */
+async function stampOf(
+  root: string,
+  path: string,
+  folders: Map<string, Promise<string>>
+): Promise<string> {
+  const identity = async (relative: string): Promise<string> => {
+    const stat = await lstat(join(root, relative), { bigint: true }).catch(() => null)
+    if (!stat) return 'missing'
+    const file = stat.isFile() ? `:${stat.size}:${stat.mtimeNs}:${stat.ctimeNs}` : ''
+    return `${stat.dev}:${stat.ino}:${stat.mode}${file}`
+  }
+  const parts = [identity(path)]
+  for (let folder = dirname(path); folder !== '.'; folder = dirname(folder)) {
+    const known = folders.get(folder) ?? identity(folder)
+    folders.set(folder, known)
+    parts.push(known)
+  }
+  return (await Promise.all(parts)).join(' ')
+}
+
+/**
+ * The identifiers with the status `recorded`, each resolved like a single one. A single status
+ * reads the linked note each time. Here only a note that changed is read again, so that both agree
+ * also while the scan is kept. The same set comes back when nothing changed.
+ */
+async function resolveRecorded(scan: Scan, known: Recorded | null): Promise<Recorded> {
+  const byId = new Map<string, Entry[]>()
+  for (const entry of scan.entries) byId.set(entry.id, [...(byId.get(entry.id) ?? []), entry])
+  const folders = new Map<string, Promise<string>>()
+  const papers = new Map<string, { stamp: string; isRecorded: boolean }>()
+  const all = [...byId]
+  for (let offset = 0; offset < all.length; offset += 64)
+    await Promise.all(
+      all.slice(offset, offset + 64).map(async ([id, entries]) => {
+        const note = noteOf(entries)
+        // Before the note is read, so that a change during the read is seen the next time.
+        const stamp = note ? await stampOf(scan.root, note, folders) : ''
+        const before = known?.papers.get(id)
+        const isRecorded =
+          before?.stamp === stamp
+            ? before.isRecorded
+            : (await resolveStatus({ ...scan, entries }, id)).status === 'recorded'
+        papers.set(id, { stamp, isRecorded })
+      })
+    )
+  const ids = [...papers].filter(([, { isRecorded }]) => isRecorded).map(([id]) => id)
+  const isSame = known?.ids.size === ids.length && ids.every((id) => known.ids.has(id))
+  return { ids: isSame ? known.ids : new Set(ids), papers }
+}
+
 /** Read-only, bounded metadata cache. It neither indexes note bodies nor owns durable vault state. */
 export class LlmWikiLibrary {
   private readonly resolveRoot: () => string
@@ -157,16 +223,6 @@ export class LlmWikiLibrary {
     this.resolveRoot = vaultRootResolver(options)
     this.now = options.now ?? (() => new Date())
   }
-  async status(candidate: LlmWikiStatusRequest): Promise<LlmWikiLibraryStatus> {
-    const request = llmWikiStatusRequestSchema.parse(candidate)
-    let scan: Scan
-    try {
-      scan = await this.scan(request.refresh ?? false)
-    } catch {
-      return emptyStatus(request.arxivId, this.now().toISOString())
-    }
-    return resolveStatus(scan, request.arxivId)
-  }
   /** Resolve up to LLM_WIKI_BATCH_MAX_IDS papers from at most one vault scan. */
   async statusBatch(candidate: LlmWikiBatchStatusRequest): Promise<LlmWikiBatchStatusResponse> {
     const request = llmWikiBatchStatusRequestSchema.parse(candidate)
@@ -183,6 +239,38 @@ export class LlmWikiLibrary {
         ? await resolveStatus(scan, arxivId)
         : emptyStatus(arxivId, checkedAt)
     return llmWikiBatchStatusResponseSchema.parse({ checkedAt, statuses })
+  }
+  /**
+   * Every recorded paper of the selected vault as it is now. Null when it cannot be read. The scan
+   * of a vault that is no longer selected says nothing, also when it failed. Then the present one is
+   * read, but only once. A caller whose window was left ends at its next wait, before it looks for
+   * the selection again. The scan goes on for the other callers.
+   */
+  async recordedIds(stillWanted?: StillWanted): Promise<ReadonlySet<string> | null> {
+    for (let reads = 0; reads < 2; reads += 1) {
+      const { generation } = this
+      const found = await this.readRecorded(stillWanted).catch(() => null)
+      requireWanted(stillWanted)
+      if (found ? this.isCurrent(found.scan) : generation === this.generation)
+        return found && found.ids
+    }
+    return null
+  }
+  private async readRecorded(
+    stillWanted: StillWanted | undefined
+  ): Promise<{ scan: Scan; ids: ReadonlySet<string> }> {
+    const scan = await this.scan(false)
+    requireWanted(stillWanted)
+    const known = scan.recorded
+    scan.recorded = (known ?? Promise.resolve(null)).then((found) => resolveRecorded(scan, found))
+    return { scan, ids: (await scan.recorded).ids }
+  }
+  private isCurrent({ generation, configuredRoot }: Scan): boolean {
+    try {
+      return generation === this.generation && this.resolveRoot() === configuredRoot
+    } catch {
+      return false
+    }
   }
   /** Drop observed vault state, including a scan that is still running. */
   clearCache(): void {

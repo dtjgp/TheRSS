@@ -1,0 +1,20 @@
+.tr-setting-list {
+  padding: 4px 0;
+  font-size: 13px;
+  list-style: none;
+}
+
+.tr-setting-check {
+  display: flex;
+  gap: 8px;
+  padding: 4px 0;
+}
+
+.tr-setting-check .tr-icon {
+  color: var(--tr-text-3);
+}
+
+.tr-setting-check div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

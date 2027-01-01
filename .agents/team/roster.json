@@ -18,7 +18,7 @@
     "denyCommand": "orca orchestration deny --dispatch <dispatch_id> --prompt <approval_id> --reason \"<reason>\"",
     "allowOnceScope": [
       "Reading repository files, ADRs, audits, and role charters",
-      "Editing files strictly inside the assigned role ownedPaths and active CHANGE_CONTRACT.md",
+      "Editing files strictly inside the assigned role ownedPaths, or listed for that role in the active step contract, and within the active CHANGE_CONTRACT.md",
       "Running local deterministic verification commands (npm run check, vitest, eslint, prettier, typecheck, smoke:mcp, smoke:appkit, smoke:native, test:e2e, evaluate:discovery)",
       "Read-only git inspection (git status, git diff, git log) and Orca worker_done/ask reporting"
     ],
@@ -36,6 +36,27 @@
       "git push, GitHub Release publication, or paid Apple Developer signing/notarization",
       "Any prompt explicitly restricted by the agent runtime to human-only approval"
     ]
+  },
+  "contractAssignedPaths": {
+    "rule": "Each step contract names the one role that may modify each of these paths. A path the contract does not name is not editable in that step. A step contract can also grant its named role listed changes in a path that another role owns; that grant is limited to the listed changes and that step, and takes precedence over ownedPaths.",
+    "assignedBy": "technical-pm",
+    "paths": [
+      "src/main/index.ts",
+      "src/main/interfaceRoute*.ts",
+      "src/main/readerService*.ts",
+      "src/main/readerWiring*.ts",
+      "src/main/readerRootTrust.ts",
+      "src/main/windowApplicationRuntime.ts",
+      "electron.vite.config.ts",
+      "vitest.config.ts",
+      ".prettierignore",
+      "assets/"
+    ]
+  },
+  "endToEndTests": {
+    "path": "e2e/",
+    "authoredBy": "The role that implements the feature, as named in the step contract",
+    "reviewedBy": "qa-security-reviewer"
   },
   "humanApprovalGates": [
     "product-scope-or-nongoal-changes",
@@ -61,6 +82,8 @@
         "PRODUCT.md",
         "GOALS.md",
         "docs/ROADMAP.md",
+        "docs/DESIGN.md",
+        "docs/UNIFIED_UI_SPEC.md",
         "docs/decisions/",
         "docs/audits/",
         "src/shared/",
@@ -92,7 +115,8 @@
         "src/main/applicationMenu.ts",
         "src/main/recordWindowRouting.ts",
         "src/preload/",
-        "src/renderer/"
+        "src/renderer/",
+        "e2e/"
       ],
       "requiredSkills": ["skills/therss-ui-improvement/SKILL.md"],
       "verificationGates": [
@@ -122,9 +146,14 @@
         "src/core/discovery/",
         "src/core/evaluation/",
         "src/core/interests/",
-        "src/core/personalization/"
+        "src/core/personalization/",
+        "native/fsat/"
       ],
-      "verificationGates": ["npm run check", "npm run evaluate:discovery"]
+      "verificationGates": [
+        "npm run check",
+        "npm run test:native-fsat",
+        "npm run evaluate:discovery"
+      ]
     },
     {
       "id": "ai-wiki-integration",
@@ -172,7 +201,7 @@
         "reason": "Avoid same-family blind spots when reviewing Claude-authored diffs."
       },
       "charter": ".agents/team/roles/05-qa-security-reviewer.md",
-      "ownedPaths": ["src/core/security/", "e2e/", "docs/SECURITY.md", "docs/PRIVACY.md"],
+      "ownedPaths": ["src/core/security/", "docs/SECURITY.md", "docs/PRIVACY.md"],
       "verificationGates": ["npm run check", "npm run test:e2e", "npm audit --audit-level=high"]
     },
     {

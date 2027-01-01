@@ -81,7 +81,7 @@ function completedReceipt(): LlmWikiPromotionReceipt {
 
 function setup(item: DiscoveryItem | null = paper) {
   const repository = {
-    getDiscoveryRecord: vi.fn(() => item),
+    readRecordForUse: vi.fn(() => item),
     saveLlmWikiPromotionReceipt: vi.fn(),
     getLatestLlmWikiPromotionReceipt: vi.fn(() => null)
   }
@@ -248,7 +248,7 @@ describe('LlmWikiPromotionService', () => {
   it('fails closed when the persisted paper changes after preview', async () => {
     const { service, repository, adapter } = setup()
     const preview = await service.preview(paper.id)
-    repository.getDiscoveryRecord.mockReturnValue({ ...paper, summary: 'A changed abstract.' })
+    repository.readRecordForUse.mockReturnValue({ ...paper, summary: 'A changed abstract.' })
 
     await expect(service.confirm(preview.previewId!)).rejects.toThrow(
       'The paper changed after preview'
@@ -274,7 +274,7 @@ describe('LlmWikiPromotionService', () => {
 
   it('disposes an expired preview and exposes latest-receipt plus shutdown cleanup', async () => {
     const repository = {
-      getDiscoveryRecord: vi.fn(() => paper),
+      readRecordForUse: vi.fn(() => paper),
       saveLlmWikiPromotionReceipt: vi.fn(),
       getLatestLlmWikiPromotionReceipt: vi.fn(() => completedReceipt())
     }

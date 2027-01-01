@@ -65,15 +65,23 @@ function fitToWorkArea(
   }
 }
 
+function restoreWindowState(
+  value: unknown,
+  fallback: WindowBounds,
+  workAreas: readonly WindowBounds[]
+): PersistedWindowState {
+  const parsed = parseWindowState(value)
+  const fitted = parsed ? fitToWorkArea(parsed, workAreas) : null
+  return fitted ?? { bounds: fallback, maximized: false }
+}
+
 export async function readWindowState(
   path: string,
   fallback: WindowBounds,
   workAreas: readonly WindowBounds[]
 ): Promise<PersistedWindowState> {
   try {
-    const parsed = parseWindowState(JSON.parse(await readFile(path, 'utf8')))
-    const fitted = parsed ? fitToWorkArea(parsed, workAreas) : null
-    return fitted ?? { bounds: fallback, maximized: false }
+    return restoreWindowState(JSON.parse(await readFile(path, 'utf8')), fallback, workAreas)
   } catch {
     return { bounds: fallback, maximized: false }
   }
@@ -86,4 +94,16 @@ export async function writeWindowState(path: string, state: PersistedWindowState
   const temporaryPath = `${path}.tmp-${pid}-${Date.now()}`
   await writeFile(temporaryPath, `${JSON.stringify(parsed)}\n`, { encoding: 'utf8', mode: 0o600 })
   await rename(temporaryPath, path)
+}
+
+/** Lasts until the application ends and never touches a file. */
+export function windowStateInMemory() {
+  let current: PersistedWindowState | null = null
+  return {
+    read: (fallback: WindowBounds, workAreas: readonly WindowBounds[]): PersistedWindowState =>
+      restoreWindowState(current, fallback, workAreas),
+    write: (state: PersistedWindowState): void => {
+      current = state
+    }
+  }
 }

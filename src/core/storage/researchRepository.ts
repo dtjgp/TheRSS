@@ -7,12 +7,12 @@ import type {
   RankedDiscoveryItem
 } from '../../shared/discovery'
 import type { DiscoverSnapshot } from '../../shared/discover'
-import type { AnalyticsSnapshot } from '../../shared/analytics'
 import type {
   DashboardItem,
   DashboardSnapshot,
   SourceContentSnapshot,
   SourceHealth,
+  SourceHealthDetails,
   TriageState
 } from '../../shared/api'
 import type { AnalysisArtifact, ModelProviderSummary } from '../../shared/models'
@@ -22,16 +22,26 @@ import {
 } from '../../shared/personalization'
 import { localDateKey } from '../../shared/date'
 import { publicationIntervalEnd } from '../../shared/sourceDate'
-import { readSourceHealthDetails, type SourceRunRow } from './sourceHealthStore'
-import { buildAnalyticsSnapshot } from './analyticsRepository'
+import type { AskedSources } from './resultTime'
+import { readSourceHealthDetails, readSourceRuns } from './sourceHealthStore'
 import { migrateResearchDatabase } from './researchSchema'
 import { readLlmWikiVaultPath, saveLlmWikiVaultPath } from './llmWikiSettingsStore'
+import * as readerStates from './readerStateStore'
+import {
+  readerChangeSchema,
+  type ReaderChange,
+  type ReaderSettings,
+  type ReaderState
+} from '../../shared/readerState'
 import * as modelProviders from './modelProviderStore'
 import type { StoredModelProvider } from './modelProviderStore'
 import * as analysisArtifacts from './analysisArtifactStore'
 import { parseStringList } from './rowParsers'
-import { searchLocal as searchPersistedLocal } from './localSearchStore'
-import type { LocalSearchResponse, LocalSearchScope } from '../../shared/localSearch'
+import { rankedRows, withoutLibrary } from './oldWriteGuard'
+import type { LeftRows, OldRows, OldWriteGuard } from './oldWriteGuard'
+import { getRecentDiscover } from './discoverHistoryStore'
+import { findLocalPaper } from './localPaperStore'
+import type { DiscoverSessionSummary, LocalPaperLookup } from '../../shared/discoverHistory'
 import type { DiscoverSourcePreference } from '../../shared/discoverSourcePreference'
 import * as discoverSourcePreferences from './discoverSourcePreferenceStore'
 import {
@@ -97,12 +107,24 @@ function dashboardItem(row: DashboardRow): DashboardItem {
   }
 }
 
+/** How many rows of a batch could not be written, without any text of them. */
+export interface SkippedRows {
+  readonly damaged: number
+  readonly other: number
+}
+
 export class ResearchRepository {
   readonly #database: Database.Database
+  #guard: OldWriteGuard = withoutLibrary
 
   constructor(database: Database.Database, options: { readonly migrate?: boolean } = {}) {
     this.#database = database
     if (options.migrate !== false) migrateResearchDatabase(database)
+  }
+
+  /** With a library, no method below writes an old item or Reader row without it. */
+  guardOldWrites(guard: OldWriteGuard): void {
+    this.#guard = guard
   }
 
   saveInterestProfile(profile: InterestProfile, updatedAt = new Date().toISOString()): void {
@@ -163,11 +185,34 @@ export class ResearchRepository {
     return saveLlmWikiVaultPath(this.#database, vaultPath)
   }
 
+  /** `scope` is an opaque key that main derives per source, never a path or renderer value. */
+  getReaderState(scope: string): ReaderState {
+    return readerStates.readReaderState(this.#database, scope)
+  }
+
+  updateReaderState(scope: string, candidate: ReaderChange): ReaderState {
+    // The check and the write use the same identifier, which has no version.
+    const change = readerChangeSchema.parse(candidate)
+    return this.#guard(
+      () => ({ table: 'reader_paper_state', scope, arxivId: change.arxivId }),
+      () => readerStates.updateReaderState(this.#database, scope, change)
+    )
+  }
+
+  getReaderSettings(): ReaderSettings {
+    return readerStates.readReaderSettings(this.#database)
+  }
+
+  saveReaderSettings(settings: ReaderSettings): ReaderSettings {
+    return readerStates.saveReaderSettings(this.#database, settings)
+  }
+
   #upsertRankedItems(
     items: readonly RankedDiscoveryItem[],
     seenAt: string,
-    inDailyInbox: boolean
-  ): void {
+    inDailyInbox: boolean,
+    left: LeftRows
+  ): SkippedRows {
     const statement = this.#database.prepare(`
       INSERT INTO discovery_item(
         id, source, item_kind, external_id, title, summary, url, published_at, updated_at,
@@ -201,8 +246,15 @@ export class ResearchRepository {
         last_seen_at = excluded.last_seen_at
     `)
 
+    // The list still names a damaged row of the same paper. Nothing else of the row changes.
+    const list = this.#database.prepare('UPDATE discovery_item SET in_daily_inbox = 1 WHERE id = ?')
     const writeItems = this.#database.transaction((rankedItems: readonly RankedDiscoveryItem[]) => {
-      for (const ranked of rankedItems) {
+      for (const [index, ranked] of rankedItems.entries()) {
+        const reason = left.get(index)
+        if (reason) {
+          if (reason === 'damaged' && inDailyInbox) list.run(ranked.item.id)
+          continue
+        }
         statement.run({
           ...ranked.item,
           authors: JSON.stringify(ranked.item.authors),
@@ -218,39 +270,60 @@ export class ResearchRepository {
     })
 
     writeItems(items)
+    const reasons = [...left.values()]
+    const count = (reason: string): number => reasons.filter((known) => known === reason).length
+    return { damaged: count('damaged') + count('invalid'), other: count('other') }
   }
 
   upsertRankedItems(
     items: readonly RankedDiscoveryItem[],
     seenAt = new Date().toISOString()
-  ): void {
-    this.#upsertRankedItems(items, seenAt, true)
+  ): SkippedRows {
+    return this.#guard(
+      () => rankedRows(items),
+      (left) => this.#upsertRankedItems(items, seenAt, true, left)
+    )
   }
 
+  upsertSourceHistoryItems(items: readonly RankedDiscoveryItem[], seenAt?: string): SkippedRows
+  /** Leaves what `isKeptItem` names, and the library stores the time. An error of `finish` undoes the items too. */
+  upsertSourceHistoryItems<T>(
+    items: readonly RankedDiscoveryItem[],
+    seenAt: string,
+    finish: (skipped: SkippedRows) => T
+  ): T
   upsertSourceHistoryItems(
     items: readonly RankedDiscoveryItem[],
-    seenAt = new Date().toISOString()
-  ): void {
-    this.#upsertRankedItems(items, seenAt, false)
+    seenAt = new Date().toISOString(),
+    finish?: (skipped: SkippedRows) => unknown
+  ): unknown {
+    if (finish && !this.hasLibrary) throw new Error('There is no library. Nothing was saved.')
+    return this.#guard(
+      () => rankedRows(items, finish && seenAt),
+      (left) => {
+        const skipped = this.#upsertRankedItems(items, seenAt, false, left)
+        return finish ? finish(skipped) : skipped
+      }
+    )
   }
 
   replaceDailySourceItems(
     source: DiscoverySource,
     items: readonly RankedDiscoveryItem[],
     seenAt = new Date().toISOString()
-  ): void {
+  ): SkippedRows {
     if (!isDiscoverySource(source)) throw new Error(`Unsupported discovery source: ${source}`)
     if (items.some((ranked) => ranked.item.source !== source)) {
       throw new Error(`A ${source} refresh cannot persist items from another source`)
     }
 
-    const replace = this.#database.transaction(() => {
+    const replace = this.#database.transaction((left: LeftRows) => {
       this.#database
         .prepare('UPDATE discovery_item SET in_daily_inbox = 0 WHERE source = ?')
         .run(source)
-      this.upsertRankedItems(items, seenAt)
+      return this.#upsertRankedItems(items, seenAt, true, left)
     })
-    replace()
+    return this.#guard(() => rankedRows(items), replace)
   }
 
   setTriageState(id: string, state: TriageState, updatedAt = new Date().toISOString()): void {
@@ -258,9 +331,13 @@ export class ResearchRepository {
       throw new Error(`Unsupported triage state: ${state}`)
     }
 
-    const result = this.#database
-      .prepare('UPDATE discovery_item SET triage_state = ?, triage_updated_at = ? WHERE id = ?')
-      .run(state, updatedAt, id)
+    const result = this.#guard(
+      () => ({ table: 'discovery_item', items: [{ id }] }),
+      () =>
+        this.#database
+          .prepare('UPDATE discovery_item SET triage_state = ?, triage_updated_at = ? WHERE id = ?')
+          .run(state, updatedAt, id)
+    )
     if (result.changes === 0) {
       throw new Error(`Unknown discovery item: ${id}`)
     }
@@ -400,11 +477,15 @@ export class ResearchRepository {
     return getSavedSourceUpdate(this.#database, id)
   }
 
-  applySavedSourceUpdate(request: SavedSourceUpdateRequest, updatedAt = new Date().toISOString()) {
-    return applySavedSourceUpdate(
-      this.#database,
-      savedSourceUpdateRequestSchema.parse(request),
-      updatedAt
+  applySavedSourceUpdate(
+    request: SavedSourceUpdateRequest,
+    updatedAt = new Date().toISOString(),
+    obtained?: (at: string) => void
+  ) {
+    const parsed = savedSourceUpdateRequestSchema.parse(request)
+    return this.#guard(
+      () => this.#resultRows(parsed.sessionId, parsed.itemId),
+      () => applySavedSourceUpdate(this.#database, parsed, updatedAt, obtained)
     )
   }
 
@@ -441,8 +522,8 @@ export class ResearchRepository {
     }
   }
 
-  saveDiscoverSnapshot(snapshot: DiscoverSnapshot): void {
-    discoverSnapshots.saveDiscoverSnapshot(this.#database, snapshot)
+  saveDiscoverSnapshot(snapshot: DiscoverSnapshot, asked?: AskedSources): void {
+    discoverSnapshots.saveDiscoverSnapshot(this.#database, snapshot, asked)
   }
 
   getLatestDiscoverSnapshot(): DiscoverSnapshot | null {
@@ -465,8 +546,12 @@ export class ResearchRepository {
     )
   }
 
-  searchLocal(query: string, scope?: LocalSearchScope): LocalSearchResponse {
-    return searchPersistedLocal(this.#database, query, scope)
+  getRecentDiscover(): readonly DiscoverSessionSummary[] {
+    return getRecentDiscover(this.#database)
+  }
+
+  findLocalPaper(arxivId: string): LocalPaperLookup {
+    return findLocalPaper(this.#database, arxivId)
   }
 
   saveDiscoverResult(
@@ -474,7 +559,15 @@ export class ResearchRepository {
     itemId: string,
     updatedAt = new Date().toISOString()
   ): void {
-    discoverSnapshots.saveDiscoverResult(this.#database, sessionId, itemId, updatedAt)
+    this.#guard(
+      () => this.#resultRows(sessionId, itemId),
+      () => discoverSnapshots.saveDiscoverResult(this.#database, sessionId, itemId, updatedAt)
+    )
+  }
+
+  #resultRows(sessionId: string, itemId: string): OldRows {
+    const found = discoverSnapshots.getDiscoverResult(this.#database, sessionId, itemId)
+    return { table: 'discovery_item', items: [{ id: itemId, found }] }
   }
 
   materializeDiscoverResultForAnalysis(
@@ -482,11 +575,15 @@ export class ResearchRepository {
     itemId: string,
     updatedAt = new Date().toISOString()
   ): void {
-    discoverSnapshots.materializeDiscoverResultForAnalysis(
-      this.#database,
-      sessionId,
-      itemId,
-      updatedAt
+    this.#guard(
+      () => this.#resultRows(sessionId, itemId),
+      () =>
+        discoverSnapshots.materializeDiscoverResultForAnalysis(
+          this.#database,
+          sessionId,
+          itemId,
+          updatedAt
+        )
     )
   }
 
@@ -495,11 +592,15 @@ export class ResearchRepository {
     itemId: string,
     updatedAt = new Date().toISOString()
   ): void {
-    discoverSnapshots.materializeDiscoverResultForLlmWikiPromotion(
-      this.#database,
-      sessionId,
-      itemId,
-      updatedAt
+    this.#guard(
+      () => this.#resultRows(sessionId, itemId),
+      () =>
+        discoverSnapshots.materializeDiscoverResultForLlmWikiPromotion(
+          this.#database,
+          sessionId,
+          itemId,
+          updatedAt
+        )
     )
   }
 
@@ -508,11 +609,15 @@ export class ResearchRepository {
     itemId: string,
     updatedAt = new Date().toISOString()
   ): void {
-    discoverSnapshots.materializeDiscoverResultForLlmWikiInboxCapture(
-      this.#database,
-      sessionId,
-      itemId,
-      updatedAt
+    this.#guard(
+      () => this.#resultRows(sessionId, itemId),
+      () =>
+        discoverSnapshots.materializeDiscoverResultForLlmWikiInboxCapture(
+          this.#database,
+          sessionId,
+          itemId,
+          updatedAt
+        )
     )
   }
 
@@ -555,10 +660,6 @@ export class ResearchRepository {
     save()
   }
 
-  getAnalyticsSnapshot(now = new Date(), windowDays = 7): AnalyticsSnapshot {
-    return buildAnalyticsSnapshot(this.#database, now, windowDays)
-  }
-
   saveModelProvider(
     profile: Omit<ModelProviderSummary, 'hasCredential'>,
     secretCiphertext: Buffer | undefined
@@ -582,7 +683,31 @@ export class ResearchRepository {
     artifact: AnalysisArtifact,
     usage: { readonly inputTokens: number | null; readonly outputTokens: number | null }
   ): void {
-    analysisArtifacts.saveAnalysis(this.#database, artifact, usage)
+    this.#useItem(artifact.itemId, () =>
+      analysisArtifacts.saveAnalysis(this.#database, artifact, usage)
+    )
+  }
+
+  /**
+   * Reads an item whose content an analysis, a promotion or a capture is about to use. A library
+   * refuses it when the row is damaged or is another paper now. Null for an unknown item.
+   */
+  readItemForUse(id: string): DashboardItem | null {
+    return this.#useItem(id, () => this.getDiscoveryItem(id))
+  }
+  get hasLibrary(): boolean {
+    return this.#guard !== withoutLibrary
+  }
+  /** Judges it again after a wait and before the use. A start without a library changes nothing. */
+  recheckForUse(id: string): void {
+    if (this.hasLibrary && !this.readItemForUse(id))
+      throw new Error('The stored item is gone. Nothing was saved.')
+  }
+  readRecordForUse(id: string): DiscoveryItem | null {
+    return this.#useItem(id, () => this.getDiscoveryRecord(id))
+  }
+  #useItem<T>(id: string, use: () => T): T {
+    return this.#guard(() => ({ table: 'discovery_item', items: [{ id }] }), use)
   }
 
   saveLlmWikiPromotionReceipt(receipt: LlmWikiPromotionReceipt): void {
@@ -605,13 +730,17 @@ export class ResearchRepository {
     return analysisArtifacts.getAnalysisArtifact(this.#database, analysisId)
   }
 
+  /** Without the stored interest profile and the old inbox, so nothing in them can break it. */
+  getSourceHealth(): SourceHealthDetails {
+    return readSourceHealthDetails(this.#database)
+  }
+
+  /** What earlier versions showed. Tests of the migration read the old tables with it. */
   getDashboardSnapshot(now = new Date()): DashboardSnapshot {
     const profile = this.getInterestProfile()
     const items = this.listDashboardItems()
     const savedItems = this.listSavedItems()
-    const sourceRuns = this.#database
-      .prepare('SELECT source, status, completed_at, error_message, result_count FROM source_run')
-      .all() as SourceRunRow[]
+    const sourceRuns = readSourceRuns(this.#database)
     const sourceHealthDetails = readSourceHealthDetails(this.#database, sourceRuns)
     const sourceHealth = Object.fromEntries(
       ACTIVE_TODAY_SOURCE_IDS.map((source) => [source, sourceHealthDetails[source]!.status])

@@ -1,7 +1,8 @@
 import { z } from 'zod'
 import { validateProviderBaseUrl } from '../security/providerUrl'
+import { isWanted, requireWanted, type StillWanted } from '../stillWanted'
 import type { ResearchRepository, StoredModelProvider } from '../storage/researchRepository'
-import type { ModelProviderSummary } from '../../shared/models'
+import type { ModelProviderInput, ModelProviderSummary } from '../../shared/models'
 
 /** A decrypted credential; `shouldReEncrypt` means the OS key changed since encryption. */
 export interface DecryptedSecret {
@@ -20,6 +21,28 @@ export interface ModelExecutionProfile extends ModelProviderSummary {
   readonly apiKey: string | null
 }
 
+/** The service refused before it wrote. The texts are those of the old interfaces. */
+export class ProviderRefusedError extends Error {
+  constructor(
+    readonly reason: 'key-required' | 'no-encryption',
+    message: string
+  ) {
+    super(message)
+  }
+}
+
+/**
+ * The key is stored, but the system does not give it back, for example after the user refused the
+ * question of the keychain. The text is fixed, because a page gets only the text of an error, and
+ * the first error is left out on purpose. The stored key stays, so a later try can succeed.
+ */
+export class ProviderKeyUnreadableError extends Error {
+  constructor() {
+    super('The stored provider key could not be read')
+    this.name = 'ProviderKeyUnreadableError'
+  }
+}
+
 const providerInputSchema = z.object({
   name: z.string().trim().min(1).max(80),
   protocol: z.enum(['openai-compatible', 'anthropic-compatible']),
@@ -27,6 +50,24 @@ const providerInputSchema = z.object({
   model: z.string().trim().min(1).max(200),
   apiKey: z.string().trim().max(20_000).optional()
 })
+
+const INPUT_FIELDS = ['name', 'baseUrl', 'model', 'apiKey'] as const
+
+/** The fields with a value that `save` does not take. A key that is given must not be empty. */
+export function invalidProviderFields(
+  input: Pick<ModelProviderInput, (typeof INPUT_FIELDS)[number]>
+): readonly (typeof INPUT_FIELDS)[number][] {
+  const { shape } = providerInputSchema
+  return INPUT_FIELDS.filter((field) => {
+    if (field === 'apiKey' && input.apiKey?.trim() === '') return true
+    try {
+      return !shape[field].safeParse(input[field]).success
+    } catch {
+      // The check of the address throws.
+      return true
+    }
+  })
+}
 
 function toSummary(provider: StoredModelProvider): ModelProviderSummary {
   return {
@@ -60,27 +101,45 @@ export class ProviderService {
     this.#cipher = cipher
   }
 
-  async save(input: unknown, updatedAt = new Date().toISOString()): Promise<ModelProviderSummary> {
+  /** Until `beforeWrite` was called, it is certain that nothing was stored. */
+  async save(
+    input: unknown,
+    updatedAt = new Date().toISOString(),
+    stillWanted?: StillWanted,
+    beforeWrite?: () => void
+  ): Promise<ModelProviderSummary> {
     const validated = providerInputSchema.parse(input)
-    return this.#serializeCredentialWrite(() => this.#save(validated, updatedAt))
+    return this.#serializeCredentialWrite(() =>
+      this.#save(validated, updatedAt, stillWanted, beforeWrite)
+    )
   }
 
   async #save(
     validated: z.infer<typeof providerInputSchema>,
-    updatedAt: string
+    updatedAt: string,
+    stillWanted: StillWanted | undefined,
+    beforeWrite: (() => void) | undefined
   ): Promise<ModelProviderSummary> {
+    // It can have waited for an earlier write.
+    requireWanted(stillWanted)
     const apiKey = validated.apiKey || undefined
     const existing = this.#repository.getModelProvider()
     if (existing?.secretCiphertext && !apiKey && !hasSameCredentialScope(existing, validated)) {
-      throw new Error(
+      throw new ProviderRefusedError(
+        'key-required',
         'Enter a replacement credential or clear the protected credential before changing provider protocol or endpoint'
       )
     }
     if (apiKey && !(await this.#cipher.isAvailable())) {
-      throw new Error('OS-backed credential encryption is unavailable')
+      throw new ProviderRefusedError(
+        'no-encryption',
+        'OS-backed credential encryption is unavailable'
+      )
     }
     const ciphertext = apiKey ? await this.#cipher.encrypt(apiKey) : undefined
+    requireWanted(stillWanted)
 
+    beforeWrite?.()
     const provider = this.#repository.saveModelProvider(
       {
         id: providerId,
@@ -100,60 +159,58 @@ export class ProviderService {
     return provider ? toSummary(provider) : null
   }
 
-  clearCredential(updatedAt = new Date().toISOString()): Promise<ModelProviderSummary> {
-    return this.#serializeCredentialWrite(() =>
-      toSummary(this.#repository.clearModelProviderCredential(providerId, updatedAt))
-    )
+  clearCredential(
+    updatedAt = new Date().toISOString(),
+    stillWanted?: StillWanted,
+    beforeWrite?: () => void
+  ): Promise<ModelProviderSummary> {
+    return this.#serializeCredentialWrite(() => {
+      requireWanted(stillWanted)
+      beforeWrite?.()
+      return toSummary(this.#repository.clearModelProviderCredential(providerId, updatedAt))
+    })
   }
 
-  async getConnectionTestProfile(input: unknown): Promise<ModelExecutionProfile> {
-    const validated = providerInputSchema.parse(input)
-    const existing = this.#repository.getModelProvider()
-    const replacementKey = validated.apiKey || null
-    const existingKey =
-      hasSameCredentialScope(existing, validated) && existing?.secretCiphertext
-        ? await this.#readCredential(existing.secretCiphertext)
-        : null
-    const apiKey = replacementKey ?? existingKey
-
-    return {
-      id: existing?.id ?? 'default',
-      name: validated.name,
-      protocol: validated.protocol,
-      baseUrl: validated.baseUrl,
-      model: validated.model,
-      hasCredential: apiKey !== null,
-      updatedAt: existing?.updatedAt ?? new Date().toISOString(),
-      apiKey
-    }
-  }
-
-  async getExecutionProfile(): Promise<ModelExecutionProfile> {
+  async getExecutionProfile(stillWanted?: StillWanted): Promise<ModelExecutionProfile> {
     const provider = this.#repository.getModelProvider()
     if (!provider) throw new Error('Configure a model provider first')
 
     return {
       ...toSummary(provider),
       apiKey: provider.secretCiphertext
-        ? await this.#readCredential(provider.secretCiphertext)
+        ? await this.#readCredential(provider.secretCiphertext, stillWanted)
         : null
     }
   }
 
-  async #readCredential(ciphertext: Buffer): Promise<string> {
-    const { value, shouldReEncrypt } = await this.#cipher.decrypt(ciphertext)
-    if (shouldReEncrypt) await this.#reEncrypt(ciphertext, value)
+  async #readCredential(ciphertext: Buffer, stillWanted: StillWanted | undefined): Promise<string> {
+    const { value, shouldReEncrypt } = await this.#decrypt(ciphertext)
+    if (shouldReEncrypt && isWanted(stillWanted))
+      await this.#reEncrypt(ciphertext, value, stillWanted)
     return value
+  }
+
+  async #decrypt(ciphertext: Buffer): Promise<DecryptedSecret> {
+    try {
+      return await this.#cipher.decrypt(ciphertext)
+    } catch {
+      throw new ProviderKeyUnreadableError()
+    }
   }
 
   /**
    * Moves the credential to the current OS key. The swap fails closed when a clear or a new key
    * reached the row first. On failure the old ciphertext stays valid and the next read retries.
    */
-  async #reEncrypt(previous: Buffer, value: string): Promise<void> {
+  async #reEncrypt(
+    previous: Buffer,
+    value: string,
+    stillWanted: StillWanted | undefined
+  ): Promise<void> {
     try {
       await this.#serializeCredentialWrite(async () => {
         const replacement = await this.#cipher.encrypt(value)
+        requireWanted(stillWanted)
         this.#repository.replaceModelProviderCredential(providerId, previous, replacement)
       })
     } catch {

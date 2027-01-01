@@ -1,0 +1,50 @@
+.tr-setting-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.tr-setting > .tr-setting-actions {
+  margin-top: 8px;
+}
+
+.tr-dialog .tr-setting-actions {
+  justify-content: flex-end;
+  margin-top: 24px;
+}
+
+.tr-setting .tr-setting-path {
+  color: var(--tr-text-1);
+  overflow-wrap: anywhere;
+}
+
+.tr-setting p[data-problem] {
+  color: var(--tr-error);
+}
+
+/* It keeps the focus while it is off. */
+.tr-setting .tr-button[aria-disabled='true'] {
+  opacity: 0.4;
+  cursor: default;
+  transition: opacity 0s 0.25s;
+}
+
+.tr-folder-form {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+  padding: 12px 0 0 24px;
+}
+
+.tr-folder-form label {
+  display: grid;
+  width: 100%;
+  max-width: 480px;
+  gap: 4px;
+  font-size: 13px;
+}
+
+.tr-folder-stored {
+  color: var(--tr-text-3);
+  overflow-wrap: anywhere;
+}

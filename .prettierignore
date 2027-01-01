@@ -6,3 +6,6 @@ playwright-report
 package-lock.json
 .claude/logs
 test-results
+assets/third-party-licenses/GoogleSans-OFL.txt
+assets/third-party-licenses/GoogleSans-TRADEMARKS.md
+assets/third-party-licenses/MaterialSymbols-LICENSE.txt

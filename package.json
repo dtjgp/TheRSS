@@ -1,6 +1,6 @@
 {
   "name": "therss",
-  "version": "0.5.0",
+  "version": "0.7.0",
   "description": "A local-first semantic research discovery desk for 22 verified sources.",
   "type": "module",
   "main": "out/main/index.js",
@@ -10,45 +10,49 @@
     "node": "^24.15.0 || >=26.0.0"
   },
   "scripts": {
-    "dev": "npm run build:native && electron-vite dev",
-    "build": "electron-vite build && npm run build:native && npm run build:mcp",
+    "dev": "npm run build:native-fsat && electron-vite dev",
+    "clean": "node -e \"fs.rmSync('out', { recursive: true, force: true })\"",
+    "build": "npm run clean --silent && electron-vite build && npm run build:native-fsat --silent && npm run build:mcp",
     "build:mcp": "vite build --config vite.mcp.config.ts",
+    "icon:export": "node scripts/export-icon.mjs",
     "preview": "electron-vite preview",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "check:architecture": "node scripts/check-source-size.ts",
-    "test": "vitest run",
-    "test:watch": "vitest",
-    "test:coverage": "vitest run --coverage",
+    "test": "npm run build:native-fsat --silent && vitest run",
+    "test:watch": "npm run build:native-fsat --silent && vitest",
+    "test:coverage": "npm run build:native-fsat --silent && vitest run --coverage",
+    "test:native-fsat": "npm run build:native-fsat --silent && node scripts/test-native-fsat.mjs",
     "test:e2e": "npm run build && playwright test",
     "smoke:credentials": "node scripts/smoke-safe-storage.mjs",
     "smoke:mcp": "npm run build:mcp --silent && node scripts/smoke-mcp.mjs",
     "smoke:package": "node scripts/smoke-packaged-app.mjs",
     "release:preflight": "node scripts/verify-mac-release.mjs --preflight",
     "release:verify": "node scripts/verify-mac-release.mjs",
-    "smoke:native": "npm run build --silent && node scripts/smoke-native-surfaces.mjs",
     "smoke:sources": "tsx scripts/smoke-sources.ts",
     "smoke:configured-sources": "tsx scripts/smoke-configured-sources.ts",
     "evaluate:discovery": "node --import tsx scripts/evaluate-discovery.ts",
     "mcp:serve": "node out/mcp/stdio.js",
-    "check": "npm run check:architecture && npm run format:check && npm run lint && npm run typecheck && npm run test:coverage && npm run test:appkit && npm run build",
+    "check": "npm run check:architecture && npm run format:check && npm run lint && npm run typecheck && npm run test:native-fsat && npm run test:coverage && npm run build",
     "package:mac": "npm run build && electron-builder --mac dir",
     "install:local": "npm run package:mac && node scripts/install-local-beta.mjs",
     "update:local": "node scripts/update-local-beta.mjs",
     "postinstall": "node scripts/ensure-electron.mjs && electron-builder install-app-deps",
-    "build:native": "node scripts/build-native-glass.mjs && node scripts/build-native-appkit.mjs",
-    "test:appkit": "vitest run --config vitest.appkit.config.ts --coverage",
-    "smoke:appkit": "npm run build --silent && node scripts/smoke-native-appkit.mjs && node scripts/smoke-appkit-controls.mjs"
+    "build:native-fsat": "node scripts/build-native-fsat.mjs",
+    "trial:unified": "node scripts/trial-unified-ui.mjs",
+    "package:test": "npm run build && node scripts/package-test.mjs",
+    "check:packages": "node scripts/check-package.mjs",
+    "smoke:test-package": "node scripts/smoke-test-package.mjs"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
     "better-sqlite3": "^13.2.0",
     "fast-xml-parser": "^5.12.1",
-    "lucide-react": "^1.75.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "temml": "0.14.1",
     "zod": "^4.5.4"
   },
   "devDependencies": {
@@ -86,9 +90,15 @@
       "output": "release"
     },
     "files": [
-      "out/**/*",
-      "!out/native-glass-spike/**/*",
+      "out/{main,preload,renderer,mcp,native-fsat}/**/*",
+      "!node_modules/temml/**/*",
       "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "assets/third-party-licenses",
+        "to": "licenses"
+      }
     ],
     "mac": {
       "icon": "build/icon.png",
@@ -98,9 +108,15 @@
       ]
     },
     "asarUnpack": [
-      "out/native-glass/*.node",
-      "out/native-appkit/*.node"
+      "out/native-fsat/*.node"
     ]
+  },
+  "overrides": {
+    "minimatch@^10.2.5": "11.0.27",
+    "minimatch@^9.0.3": "11.0.27",
+    "node-gyp@^12.2.0": "13.2.0",
+    "semver@~7.7.3": "7.8.6",
+    "tar@^7.0.0": "8.1.12"
   },
   "allowScripts": {
     "better-sqlite3@13.0.3": true,

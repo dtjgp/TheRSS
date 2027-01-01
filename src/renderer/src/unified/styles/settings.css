@@ -1,0 +1,117 @@
+.tr-page-header.tr-settings-header {
+  padding-right: 24px;
+  padding-left: 24px;
+}
+
+.tr-settings-header .tr-tabs {
+  max-width: 860px;
+  margin: 8px 0 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+/* A row that can be scrolled would cut off a ring around the button. */
+.tr-settings-header .tr-tabs button:focus-visible {
+  outline-offset: -2px;
+}
+
+/* The five English names fit in one line of the smallest window. */
+@media (max-width: 560px) {
+  .tr-settings-header .tr-tabs:lang(en) {
+    gap: 0;
+  }
+
+  .tr-settings-header .tr-tabs button:lang(en) {
+    padding: 0 10px;
+  }
+
+  .tr-settings-header .tr-tabs button[aria-selected='true']:lang(en)::after {
+    right: 8px;
+    left: 8px;
+  }
+}
+
+.tr-settings {
+  flex: 1;
+  min-height: 0;
+  padding: 0 24px 32px;
+  overflow: auto;
+}
+
+.tr-settings-content {
+  max-width: 860px;
+  padding-top: 20px;
+}
+
+.tr-setting {
+  padding: 16px 0;
+  border-bottom: 1px solid var(--tr-line);
+}
+
+.tr-setting:first-child {
+  padding-top: 0;
+}
+
+.tr-setting-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 24px;
+}
+
+.tr-setting-text {
+  flex: 1 1 280px;
+  min-width: 0;
+}
+
+.tr-setting h2 {
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.tr-setting p,
+.tr-setting-status {
+  color: var(--tr-text-3);
+  font-size: 13px;
+}
+
+.tr-setting-status:not(:empty) {
+  padding-top: 8px;
+}
+
+.tr-setting-status[data-problem] {
+  color: var(--tr-error);
+}
+
+.tr-setting-input {
+  min-width: 0;
+  height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--tr-border);
+  border-radius: 8px;
+  background: var(--tr-surface);
+}
+
+.tr-setting-input::placeholder {
+  color: var(--tr-text-3);
+}
+
+/* The name of a row that opens below itself. */
+.tr-opener {
+  display: flex;
+  align-items: center;
+  max-width: 100%;
+  padding: 0;
+  gap: 4px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.tr-opener .tr-icon {
+  color: var(--tr-text-3);
+}
+
+.tr-opener[aria-expanded='true'] .tr-icon {
+  transform: rotate(90deg);
+}

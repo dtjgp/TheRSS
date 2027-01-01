@@ -8,10 +8,17 @@ on:
 permissions:
   contents: read
 
+# A new commit of a pull request cancels the run of the commit before it. A push to main has a group
+# of its own, because a shared group also drops the runs that wait. So each commit on main is checked.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   quality:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # `npm run check` runs twice, once for each Node family.
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -35,7 +42,8 @@ jobs:
   # are local-only rituals and can regress unnoticed between manual runs.
   desktop:
     runs-on: macos-latest
-    timeout-minutes: 30
+    # The window tests run one after the other and take about 30 minutes on a local Mac.
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -44,27 +52,20 @@ jobs:
           cache: npm
       - run: npm ci
 
-      # Build once and reuse it for both gates; `test:e2e` and `package:mac` would
-      # otherwise each trigger their own rebuild.
+      # `test:e2e` would build again.
       - run: npm run build
 
       - name: Electron end-to-end flow
         run: npx playwright test
 
-      # CI verifies real native controls in disposable profiles. Local release QA
-      # separately requires WindowServer screenshots and visual inspection.
-      - name: Complete AppKit behavior
-        env:
-          THERSS_NATIVE_DEFAULT_ONLY: '1'
-          THERSS_NATIVE_SCREENSHOTS: '0'
-        run: node scripts/smoke-native-appkit.mjs && node scripts/smoke-appkit-controls.mjs
-
       - name: Package unsigned macOS build
-        run: npx electron-builder --mac dir
+        # Builds again into an empty folder, so that no file of the window tests is packaged.
+        run: npm run package:mac
+
+      - name: No old interface in the package
+        run: node scripts/check-package.mjs --old-interfaces --default-only
 
       - name: Packaged app smoke
-        env:
-          THERSS_NATIVE_SCREENSHOTS: '0'
         run: npm run smoke:package
 
       - name: Upload Playwright report

@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { readBoundedText } from '../../security/boundedResponse'
+import { bearerHeader } from '../bearerHeader'
 import type { ConfiguredSourceItem } from '../catalog/configuredSourceItem'
 
 const HUGGING_FACE_SOURCE_ID = 'folo:64'
@@ -89,9 +90,9 @@ async function fetchJson(
   }
   const headers: Record<string, string> = {
     Accept: 'application/json',
-    'User-Agent': 'TheRSS/0.2 (local research source client)'
+    'User-Agent': 'TheRSS/0.2 (local research source client)',
+    ...bearerHeader('Hugging Face', options.token)
   }
-  if (options.token?.trim()) headers.Authorization = `Bearer ${options.token.trim()}`
 
   const response = await (options.fetcher ?? fetch)(url.toString(), {
     headers,

@@ -1,4 +1,5 @@
 import type { ArxivInterest } from '../../interests/interestProfile'
+import { arxivWorkId } from '../../../shared/library'
 
 const ARXIV_QUERY_ENDPOINT = 'https://export.arxiv.org/api/query'
 const MAX_RESULTS_PER_REFRESH = 200
@@ -56,6 +57,15 @@ function buildArxivUrl(searchExpression: string, maxResults: number): string {
   url.searchParams.set('max_results', String(maxResults))
   url.searchParams.set('sortBy', 'submittedDate')
   url.searchParams.set('sortOrder', 'descending')
+  return url.toString()
+}
+
+/** Asks for one paper by its identifier without a version, and for nothing else. */
+export function buildArxivIdUrl(arxivId: string): string {
+  if (arxivWorkId(arxivId) !== arxivId) throw new Error('The arXiv identifier is not valid')
+  const url = new URL(ARXIV_QUERY_ENDPOINT)
+  url.searchParams.set('id_list', arxivId)
+  url.searchParams.set('max_results', '1')
   return url.toString()
 }
 

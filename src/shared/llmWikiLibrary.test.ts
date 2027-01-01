@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { llmWikiArxivId, llmWikiArxivIdSchema, llmWikiStatusRequestSchema } from './llmWikiLibrary'
+import {
+  llmWikiArxivId,
+  llmWikiArxivIdSchema,
+  llmWikiBatchStatusRequestSchema
+} from './llmWikiLibrary'
 
 describe('llm-wiki identity boundary', () => {
   it('normalizes official arXiv URLs without accepting arbitrary source identities', () => {
@@ -28,10 +32,12 @@ describe('llm-wiki identity boundary', () => {
     for (const arxivId of ['', '../secret', '2610.11302v0', '1'.repeat(100)])
       expect(llmWikiArxivIdSchema.safeParse(arxivId).success).toBe(false)
     expect(
-      llmWikiStatusRequestSchema.safeParse({ arxivId: '2610.11302', root: '/private' }).success
+      llmWikiBatchStatusRequestSchema.safeParse({ arxivIds: ['2610.11302'], root: '/private' })
+        .success
     ).toBe(false)
     expect(
-      llmWikiStatusRequestSchema.safeParse({ arxivId: '2610.11302', refresh: 'yes' }).success
+      llmWikiBatchStatusRequestSchema.safeParse({ arxivIds: ['2610.11302'], refresh: 'yes' })
+        .success
     ).toBe(false)
   })
 })

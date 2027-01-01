@@ -6,6 +6,7 @@ import {
 } from './discoverSourcePreferenceStore'
 import { LLM_WIKI_INBOX_RECEIPT_TABLE } from './llmWikiInboxStore'
 import { LLM_WIKI_SETTINGS_TABLE } from './llmWikiSettingsStore'
+import { READER_STATE_TABLES } from './readerStateStore'
 
 /**
  * Creates and migrates the local research schema in place.
@@ -440,6 +441,7 @@ export function migrateResearchDatabase(database: Database.Database): void {
     database.exec(DISCOVER_SOURCE_PREFERENCE_TABLE)
     database.exec(LLM_WIKI_SETTINGS_TABLE)
     database.exec(LLM_WIKI_INBOX_RECEIPT_TABLE)
+    database.exec(READER_STATE_TABLES)
     initializeDiscoverSourcePreference(database)
   })
   try {

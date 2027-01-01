@@ -26,7 +26,7 @@
 - Parameterized SQLite statements.
 - OS-backed encryption for secrets; no plaintext logs, exports, crash reports, fixtures, or repository history.
 - No account-login, OAuth, or synchronization path is exposed in the current build.
-- Data Analytics reads only the local operational database through typed IPC; no telemetry SDK, remote analytics endpoint, secret field, or analysis content is included in the aggregate.
+- 统计 reads only the local operational database through typed IPC; no telemetry SDK, remote analytics endpoint, secret field, or analysis content is included in the aggregate.
 - Read-only MCP by default; exact confirmations for state changes.
 - Local-agent executable selection is allowlisted and resolved without a shell; untrusted item content is sent only through stdin.
 - Claude Code analysis disables tools and session persistence. Codex analysis ignores user configuration, disables the shell tool, uses an ephemeral session and read-only sandbox, and runs from a temporary directory.
@@ -49,6 +49,31 @@
   prompts, stderr, absolute vault roots, and credentials are excluded from SQLite and renderer DTOs.
 - Dependency lock file, automated audit, and Dependabot configuration.
 - Checksums for update artifacts; signed updater required before automatic replacement is enabled.
+
+## Unified interface
+
+- Before the database is open, the default package checks that its data folder, the database and the files
+  beside it belong to the user and are not links, and it refuses other starts. One lock for each data folder
+  prevents a second running copy.
+- A stored key that cannot be decrypted is an error of its own. The ciphertext stays, no request is sent, and
+  neither the page nor a log receives the underlying error.
+- A source can write the words of the end mark in its text. In an English analysis request they are replaced,
+  so each mark appears once. A Chinese request does not do this yet; see the M5 contract, section 6. The output
+  is untrusted in both cases.
+- A typed key exists only in one uncontrolled password box, and for the time of one request. No draft,
+  reply, log or preference file contains it.
+- The page and Electron main both refuse a name, address or model that contains the key. The check
+  covers keys of at least 8 characters and only the complete key; it does not find parts or other encodings.
+- Addresses with a user name, a query or a fragment are refused, and an older one is not shown.
+- The model gateway drops a reply that contains the key and replaces an
+  error that names it.
+- The page interface has a fixed list of members. The methods of earlier interfaces for the key, for the
+  refresh of all sources and for the save of a search result do not exist, and main has no handler for them.
+- Desktop tests use synthetic keys and an in-memory cipher, never the keychain. Their Electron main process
+  and their windows allow the `file:` protocol of this computer and refuse network requests.
+- The test package has its own data folder and keychain entry. The two applications have the same ad-hoc
+  signature, so only the name of the entry separates them in the keychain; the signature does not. The package cannot
+  write to the wiki.
 
 ## Security test cases
 

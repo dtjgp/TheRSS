@@ -1,7 +1,15 @@
+import { inspect } from 'node:util'
 import Database from 'better-sqlite3'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import { AnalysisService } from '../analysis/analysisService'
+import { DiscoverPlannerService } from '../discover/discoverPlanner'
 import { ResearchRepository } from '../storage/researchRepository'
-import { ProviderService, type DecryptedSecret, type SecretCipher } from './providerService'
+import {
+  ProviderKeyUnreadableError,
+  ProviderService,
+  type DecryptedSecret,
+  type SecretCipher
+} from './providerService'
 
 const placeholderCredential = ['test', 'credential'].join('-')
 const existingPlaceholder = ['existing', 'placeholder'].join('-')
@@ -170,36 +178,6 @@ describe('ProviderService', () => {
     repository.close()
   })
 
-  it('builds a transient connection profile without persisting a replacement credential', async () => {
-    const repository = new ResearchRepository(new Database(':memory:'))
-    const service = new ProviderService(repository, new FakeSecretCipher())
-    await service.save({
-      name: 'Provider',
-      protocol: 'openai-compatible',
-      baseUrl: 'https://example.net/v1',
-      model: 'model-a',
-      apiKey: existingPlaceholder
-    })
-
-    await expect(
-      service.getConnectionTestProfile({
-        name: 'Edited provider',
-        protocol: 'anthropic-compatible',
-        baseUrl: 'https://api.example.org',
-        model: 'model-b',
-        apiKey: replacementPlaceholder
-      })
-    ).resolves.toMatchObject({
-      name: 'Edited provider',
-      protocol: 'anthropic-compatible',
-      baseUrl: 'https://api.example.org',
-      model: 'model-b',
-      apiKey: replacementPlaceholder
-    })
-    expect((await service.getExecutionProfile()).apiKey).toBe(existingPlaceholder)
-    repository.close()
-  })
-
   it('never reuses a stored credential for a changed protocol or endpoint', async () => {
     const repository = new ResearchRepository(new Database(':memory:'))
     const service = new ProviderService(repository, new FakeSecretCipher())
@@ -211,16 +189,6 @@ describe('ProviderService', () => {
       apiKey: existingPlaceholder
     })
 
-    expect(
-      (
-        await service.getConnectionTestProfile({
-          name: 'Changed host',
-          protocol: 'openai-compatible',
-          baseUrl: 'https://other.example.net/v1',
-          model: 'model-a'
-        })
-      ).apiKey
-    ).toBeNull()
     await expect(
       service.save({
         name: 'Changed host',
@@ -332,20 +300,6 @@ describe('ProviderService', () => {
     repository.close()
   })
 
-  it('re-encrypts rotated-key ciphertext on a connection-test read', async () => {
-    const database = new Database(':memory:')
-    const repository = new ResearchRepository(database)
-    const service = new ProviderService(repository, new FakeSecretCipher())
-    seedLegacyCredential(repository, '2026-08-15T12:00:00.000Z')
-
-    await expect(service.getConnectionTestProfile(provider)).resolves.toMatchObject({
-      apiKey: existingPlaceholder
-    })
-
-    expect(storedCiphertext(database)).toBe(`encrypted:${existingPlaceholder}`)
-    repository.close()
-  })
-
   it('lets a clear queued after a re-encryption still win', async () => {
     const database = new Database(':memory:')
     const repository = new ResearchRepository(database)
@@ -408,5 +362,79 @@ describe('ProviderService', () => {
 
     expect(storedCiphertext(database)).toBe(`legacy:${existingPlaceholder}`)
     repository.close()
+  })
+})
+
+/** M5_CONTRACT.md, section 8 (SW10): the key is stored, but the system does not give it back. */
+describe('a stored key that cannot be read', () => {
+  const setup = () => {
+    const database = new Database(':memory:')
+    const repository = new ResearchRepository(database)
+    const cipher = new FakeSecretCipher()
+    const decrypt = vi
+      .spyOn(cipher, 'decrypt')
+      .mockRejectedValue(new Error('errSecAuthFailed in /private/keychain'))
+    const service = new ProviderService(repository, cipher)
+    seedLegacyCredential(repository, '2026-08-15T12:00:00.000Z')
+    const row = () => database.prepare('SELECT * FROM model_provider').get()
+    return { repository, service, decrypt, row }
+  }
+  const failure = async (run: Promise<unknown>): Promise<unknown> => {
+    try {
+      await run
+    } catch (error) {
+      return error
+    }
+    throw new Error('Expected a failure')
+  }
+  const expectUnreadable = (error: unknown) => {
+    expect(error).toBeInstanceOf(ProviderKeyUnreadableError)
+    expect((error as Error).message).toBe('The stored provider key could not be read')
+    expect(inspect(error, { showHidden: true, depth: null })).not.toMatch(/errSec|keychain/u)
+  }
+
+  it('says so without the first error, and keeps the row', async () => {
+    const { service, row } = setup()
+    const before = row()
+    expectUnreadable(await failure(service.getExecutionProfile()))
+    expect(row()).toEqual(before)
+    expect(service.getSummary()?.hasCredential).toBe(true)
+  })
+
+  it('ends an analysis and a search plan before any request', async () => {
+    const { repository, service, row } = setup()
+    const before = row()
+    const item = {
+      ...({ id: 'arxiv:2612.00001', source: 'arxiv', kind: 'paper' } as const),
+      ...{ externalId: '2612.00001', title: 'Pruning', summary: 'A method.', language: null },
+      ...{ url: 'https://arxiv.org/abs/2612.00001', stars: null, metrics: {}, authors: [] },
+      ...{ publishedAt: '2026-12-29T00:00:00.000Z', updatedAt: '2026-12-29T00:00:00.000Z' },
+      ...{ categories: ['cs.LG'], topics: [] }
+    }
+    repository.upsertRankedItems([{ item, score: 1, excluded: false, reasons: [] }], '2026')
+    const [analyze, planWithModel] = [vi.fn(), vi.fn()]
+    const analysis = new AnalysisService(repository, service, analyze)
+    expectUnreadable(await failure(analysis.analyzeItem(item.id)))
+    expect(repository.getLatestAnalysis(item.id)).toBeNull()
+    const planner = new DiscoverPlannerService({
+      getModelProfile: (wanted) => service.getExecutionProfile(wanted),
+      planWithModel,
+      planWithLocalAgent: vi.fn()
+    })
+    const request = { intent: 'Pruning', sources: ['arxiv'], runner: 'model-provider' } as const
+    expectUnreadable(await failure(planner.plan({ ...request, sources: ['arxiv'] })))
+    expect(analyze).not.toHaveBeenCalled()
+    expect(planWithModel).not.toHaveBeenCalled()
+    expect(row()).toEqual(before)
+  })
+
+  it('is not needed where another key was entered or the key is removed', async () => {
+    const { service, decrypt } = setup()
+    const candidate = { ...provider, apiKey: replacementPlaceholder }
+    expect((await service.save({ ...provider, name: 'Renamed' })).hasCredential).toBe(true)
+    expect((await service.save(candidate)).hasCredential).toBe(true)
+    expect((await service.clearCredential()).hasCredential).toBe(false)
+    expect(decrypt).not.toHaveBeenCalled()
+    expect((await service.getExecutionProfile()).apiKey).toBeNull()
   })
 })

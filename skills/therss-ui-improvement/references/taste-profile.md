@@ -1,20 +1,14 @@
 # TheRSS Taste Profile
 
+Scope: the adopt, adapt and reject lists. The [unified interface specification](../../../docs/UNIFIED_UI_SPEC.md), which the user approved on 2026-12-27, has the design values and overrides this file.
+
 ## Translation Boundary
 
 The upstream skill explicitly treats dashboards, dense product UI, data tables, and multi-step product UI as out of scope. TheRSS belongs to that class. Use only its redesign/audit, state, accessibility, dependency, and restraint guidance; do not apply its marketing-page pre-flight matrix wholesale.
 
-## Approved Design Read
+## Design Read
 
-`Existing local-first research desktop for one expert user; quiet editorial/native utility; targeted evolution; native AppKit controls with a project-native CSS fallback; high information density with restrained feedback motion.`
-
-Approved desktop-product dials:
-
-- `DESIGN_VARIANCE: 3` - stable geometry and predictable scanning paths.
-- `MOTION_INTENSITY: 2` - hover, pressed, focus, and truthful state transitions only.
-- `VISUAL_DENSITY: 7` - compact expert workflow without cockpit clutter.
-
-The user accepted these values on 2026-08-28. Reopen the decision gate before changing them or applying a separate profile.
+`Local-first research desktop for one expert user; flat and quiet; targeted evolution; project-owned components; high information density with restrained feedback motion.`
 
 ## Adopt
 
@@ -23,20 +17,20 @@ The user accepted these values on 2026-08-28. Reopen the decision gate before ch
 - Prefer targeted evolution and stop when the demonstrated problem is solved.
 - Verify dependencies before imports and keep one coherent component/design system.
 - Design truthful loading, empty, error, canceling, partial, stopped, and terminal states.
-- Use native accessibility roles or semantic HTML, visible focus, readable counts, explicit narrow behavior, and restrained card/elevation usage.
-- Prefer native interaction and scrolling. For the Web fallback, animate transform/opacity only when it communicates hierarchy, feedback, or state; respect reduced motion and clean up effects.
+- Use semantic HTML, visible focus, readable counts, explicit narrow behavior, and restrained card/elevation usage.
+- Prefer browser interaction and scrolling. Animate opacity and background only when it communicates hierarchy, feedback, or state; respect reduced motion and clean up effects.
 - Re-read visible product copy and reject invented precision or decorative pseudo-data.
 
 ## Adapt
 
 | Upstream rule                     | TheRSS translation                                                                                                                                         |
 | --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| One accent color                  | One decorative/view accent may coexist with semantic success, warning, error, saved, and source colors.                                                    |
+| One accent color                  | One accent may coexist with separate error and saved colors. There is no color for each page.                                                              |
 | Long lists need another component | Dense research lists remain valid; improve grouping, selection, truncation, and detail disclosure without converting them to marketing cards or carousels. |
 | No progress bars with tracks      | Native progress is correct when it truthfully represents completed sources; the ban applies only to decorative comparison graphics.                        |
 | Avoid status dots                 | Keep markers only when they encode real source/run state and have non-color text/ARIA equivalents.                                                         |
-| No pure black/white               | Existing platform-semantic dark/light tokens remain authoritative; review contrast instead of banning values.                                              |
-| One theme per page                | Keep coherent system light/dark rendering and per-view identity within the same semantic token system.                                                     |
+| No pure black/white               | The light and dark tokens of the specification are authoritative; review contrast instead of banning values.                                               |
+| One theme per page                | The whole window uses one theme: light, dark or the one of the system.                                                                                     |
 | Use real imagery                  | Product UI does not require imagery. Add only an approved brand or empty-state asset with source, license, alt text, and package review.                   |
 
 ## Reject
@@ -51,7 +45,7 @@ The user accepted these values on 2026-08-28. Reopen the decision gate before ch
 
 ## Installed Upstream Pin
 
-- Path: `/Users/dtjgp/.codex/skills/taste-skill/SKILL.md`
+- Installed outside this repository, as a skill of the user
 - Frontmatter name: `design-taste-frontend`
 - Source commit: `ccbc15639c97057cbfcf32ecebc38ef716e4bb37`
 - SHA-256: `aa194351b246b8b4799099d4ed7b033d29eab6e6e3d58d8d2172978be7b3ec89`

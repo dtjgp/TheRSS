@@ -2,7 +2,7 @@
 
 - Date: 2026-08-16
 - Scope: repository-local obsolete/generated content and version-control preservation
-- Recovery directory: `/Users/dtjgp/.Trash/TheRSS-cleanup-20260816-phase12/`
+- Recovery directory: `~/.Trash/TheRSS-cleanup-20260816-phase12/`
 
 ## Outcome
 

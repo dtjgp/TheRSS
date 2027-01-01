@@ -6,7 +6,7 @@ Build and publish a verified initial version of TheRSS: a local-first academic d
 
 ## Success criteria
 
-- A runnable project exists at `/Users/dtjgp/Projects/TheRSS` and is pushed to a GitHub repository named `TheRSS`.
+- A runnable project exists locally and is pushed to a GitHub repository named `TheRSS`.
 - A user can configure arXiv topics/keywords and GitHub interests, refresh sources, and see one ranked daily inbox.
 - Every recommendation explains why it matched the user's interests and preserves source provenance.
 - Feed or repository metadata remains discovery evidence; paper-level claims require a primary source or full paper.
@@ -16,6 +16,14 @@ Build and publish a verified initial version of TheRSS: a local-first academic d
 - Type checking, linting, unit/integration/E2E tests, coverage, build, and security audit satisfy the release gates.
 
 ## Status
+
+**Unified interface: M1 to M5 complete and accepted by the user (2027-01-01).** The source of version 0.7.0 has only
+the unified interface ([M5 contract](docs/audits/2026-12-27-unified-ui/M5_CONTRACT.md),
+[M5 report](docs/audits/2026-12-27-unified-ui/M5_REPORT.md)). The reviews, the complete
+checks, both packages, the checks that show windows, the installation, the way back and the trial by the user
+are complete. Nothing is pushed or published. `GOALS.md` owns milestone status.
+
+The entries below are records of earlier work. They name interfaces and checks that version 0.7.0 does not have.
 
 **Consolidated interaction refinements and llm-wiki updates merged to `main` (2026-11-12, `692f9e4`).**
 PR #87 closed the Electron 45 `safeStorage` residual risks; PR #90 connected Daily Papers to the
@@ -74,12 +82,12 @@ Commits `199be74` and `541cbdb` are pushed, and PR #49's body is updated. The
 [delivery record](docs/audits/2026-09-06-market-readiness/GITHUB_DELIVERY.md) links the current
 PR head checks; prior CI results are not substituted for this delivery.
 
-**All 39 phases through 2026-08-24 are complete.** The current head on `main` is the personal
+**All 39 phases through 2026-08-24 are complete.** At that time the head of `main` was the personal
 beta (v0.2.0): Discover-centered retrieval over the 22 live-verified sources, confirmation-gated
 llm-wiki promotion, and the Apple-native design pass. Builds remain unsigned.
 
-Core reliability is complete as recorded in [`GOALS.md`](GOALS.md). The current engineering
-update is the complete AppKit working interface on macOS26+, with all five workspaces,
+Core reliability is complete as recorded in [`GOALS.md`](GOALS.md). The engineering
+update of 2026-09-06 was the complete AppKit working interface on macOS26+, with all five workspaces,
 native reading/forms/tables/sheets, shared validated services and an explicit Web rollback.
 The [migration audit](docs/audits/2026-09-06-full-appkit/audit.md) owns its acceptance matrix,
 current verifiers and evidence boundaries; ADR 0011 supersedes ADR 0010's mixed UI scope.

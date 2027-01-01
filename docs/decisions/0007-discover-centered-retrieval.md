@@ -4,6 +4,10 @@
 
 Accepted for implementation on 2026-08-19.
 
+Partly superseded by [ADR 0014](0014-single-web-interface.md) since 2027-01-01: only the clauses that make
+Discover the default page and remove Today from navigation. The retrieval contract and all other
+invariants stay in force.
+
 ## Context
 
 The user-facing Today, Interests, and Discover surfaces represented two different acquisition

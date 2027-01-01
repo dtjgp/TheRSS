@@ -6,15 +6,6 @@ export type SourcePriority = (typeof SOURCE_PRIORITIES)[number]
 export const RESEARCH_AXES = ['MC', 'C6', 'GA', 'SG', 'AB', 'RI'] as const
 export type ResearchAxis = (typeof RESEARCH_AXES)[number]
 
-export const RESEARCH_AXIS_LABELS: Readonly<Record<ResearchAxis, string>> = {
-  MC: 'Model compression & edge AI',
-  C6: 'Communications & 6G',
-  GA: 'Green AI & efficient computing',
-  SG: 'Smart grid & energy markets',
-  AB: 'Agents & behavior',
-  RI: 'Research infrastructure'
-}
-
 export const SOURCE_ACQUISITION_STATES = [
   'active',
   'configured',
@@ -22,13 +13,6 @@ export const SOURCE_ACQUISITION_STATES = [
   'adapter_required'
 ] as const
 export type SourceAcquisitionState = (typeof SOURCE_ACQUISITION_STATES)[number]
-
-export const SOURCE_ACQUISITION_LABELS: Readonly<Record<SourceAcquisitionState, string>> = {
-  active: 'Active adapter',
-  configured: 'Configured retrieval',
-  rsshub_candidate: 'RSSHub candidate',
-  adapter_required: 'Adapter required'
-}
 
 export interface SourceCatalogEntry {
   readonly priority: SourcePriority
@@ -145,20 +129,3 @@ export const SOURCE_CATALOG: readonly SourceCatalogEntry[] = Object.freeze(
     return source
   })
 )
-
-export const SOURCE_CATALOG_STATS = Object.freeze({
-  total: SOURCE_CATALOG.length,
-  priorities: Object.freeze({
-    A: SOURCE_CATALOG.filter((source) => source.priority === 'A').length,
-    B: SOURCE_CATALOG.filter((source) => source.priority === 'B').length,
-    C: SOURCE_CATALOG.filter((source) => source.priority === 'C').length
-  }),
-  acquisition: Object.freeze({
-    active: SOURCE_CATALOG.filter((source) => source.acquisition === 'active').length,
-    configured: SOURCE_CATALOG.filter((source) => source.acquisition === 'configured').length,
-    rsshub_candidate: SOURCE_CATALOG.filter((source) => source.acquisition === 'rsshub_candidate')
-      .length,
-    adapter_required: SOURCE_CATALOG.filter((source) => source.acquisition === 'adapter_required')
-      .length
-  })
-})

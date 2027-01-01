@@ -1,22 +1,16 @@
 import { z } from 'zod'
 import { savedSourceUpdateRequestSchema } from '../shared/savedSourceUpdate'
-import { interestProfileSchema } from '../core/interests/interestProfile'
 import type { ResearchRepository } from '../core/storage/researchRepository'
-import type { DiscoveryService } from '../core/discovery/discoveryService'
 import type { DiscoverService } from '../core/discover/discoverService'
+import { SeparateRefreshUnsupportedError } from '../core/discovery/discoveryService'
 import type { ProviderService } from '../core/models/providerService'
 import type { AnalysisService } from '../core/analysis/analysisService'
 import type { LocalAgentService } from '../core/agents/localAgentService'
 import type { LlmWikiPromotionService } from '../core/integrations/llmWikiPromotionService'
 import type { LlmWikiInboxService } from '../core/integrations/llmWikiInboxService'
 import type { TheRSSApi } from '../shared/api'
-import type { SystemAccentName } from '../shared/appearance'
 import type { AppCommand } from '../shared/ipc'
-import {
-  contextMenuTargetSchema,
-  type ContextMenuOutcome,
-  type ContextMenuTarget
-} from '../shared/contextMenu'
+import { NoLongerWantedError, isWanted, type StillWanted } from '../core/stillWanted'
 import {
   discoverRunIdSchema,
   discoverSearchRequestSchema,
@@ -25,8 +19,17 @@ import {
 } from '../shared/discover'
 import type { DiscoverySource } from '../shared/discovery'
 import { isDiscoverySource } from '../shared/sourceIdentity'
-import { localSearchQuerySchema, optionalLocalSearchScopeSchema } from '../shared/localSearch'
 import { localResearchTargetSchema } from '../shared/localResearch'
+import {
+  discoverSessionSummariesSchema,
+  localPaperIdSchema,
+  localPaperLookupSchema
+} from '../shared/discoverHistory'
+import {
+  shareLinkRequestSchema,
+  shareLinkResultSchema,
+  type ShareLinkRequest
+} from '../shared/shareLink'
 import { discoverPersonalizationPromptSchema } from '../shared/personalization'
 import { discoverSourcePreferenceInputSchema } from '../shared/discoverSourcePreference'
 import {
@@ -37,24 +40,30 @@ import {
   llmWikiInboxConfirmRequestSchema,
   llmWikiInboxPreviewRequestSchema
 } from '../shared/llmWikiInbox'
-import type { ProviderConnectionResult } from '../shared/models'
-import type { LlmWikiDaily } from '../core/integrations/llmWikiDaily'
-import { llmWikiDailyOpenRequestSchema, llmWikiDailySnapshotSchema } from '../shared/llmWikiDaily'
+import type { ModelProviderSummary } from '../shared/models'
 import type { LlmWikiLibrary } from '../core/integrations/llmWikiLibrary'
 import {
   llmWikiArxivIdSchema,
   llmWikiBatchStatusRequestSchema,
-  llmWikiBatchStatusResponseSchema,
-  llmWikiLibraryStatusSchema,
-  llmWikiStatusRequestSchema
+  llmWikiBatchStatusResponseSchema
 } from '../shared/llmWikiLibrary'
+import { llmWikiFolderChoiceSchema, type LlmWikiFolderChoice } from '../shared/llmWikiSettings'
 import {
-  llmWikiFolderChoiceSchema,
-  llmWikiVaultDiagnosticsSchema,
-  llmWikiVaultPathSchema,
-  type LlmWikiFolderChoice,
-  type LlmWikiVaultDiagnostics
-} from '../shared/llmWikiSettings'
+  parseStrictReaderSettings,
+  readerConfigSnapshotSchema,
+  readerObsidianOpenRequestSchema,
+  readerRootConfirmationTokenSchema,
+  readerReportEnvelopeSchema,
+  readerReportRequestSchema
+} from '../shared/readerWorkspace'
+import type { LibraryApi } from '../shared/library'
+import type { UiLanguage } from '../shared/unifiedSettings'
+import { LIBRARY_CHANNELS } from '../shared/ipc'
+import type { LibraryService } from './libraryService'
+import type { ConfirmedWrites } from './confirmedWrites'
+import { NotInTrialError } from './notInTrial'
+import type { ProtectedRefresh } from './protectedRefresh'
+import type { ReaderService } from './readerService'
 
 const itemId = z.string().trim().min(1).max(300)
 const source = z
@@ -66,85 +75,105 @@ const source = z
   .transform((value) => value as DiscoverySource)
 const runner = z.enum(['model-provider', 'codex', 'claude']).default('model-provider')
 const resultInput = z.object({ sessionId: itemId, itemId }).strict()
-const triageInput = z.object({ id: itemId, state: z.enum(['new', 'viewed', 'saved', 'dismissed']) })
+const noArguments = z.tuple([])
+
+/**
+ * A failed refresh, for the page. The words of a source can have a path of this computer or a key in
+ * them, so they do not leave this process, also not as the cause.
+ */
+function refreshErrorForPage(error: unknown, stillWanted: StillWanted): Error {
+  if (error instanceof NotInTrialError) return error
+  if (!isWanted(stillWanted)) return new NoLongerWantedError()
+  // A new one, so that only its fixed words leave.
+  if (error instanceof SeparateRefreshUnsupportedError) return new SeparateRefreshUnsupportedError()
+  return new Error('The source could not be refreshed')
+}
+
+/** What the services of a window need besides the shared ones. */
+export interface UnifiedServices {
+  /** False in the test package. Then no preview, write or receipt of the wiki exists. */
+  readonly canWriteWiki: boolean
+  readonly refreshSource: ProtectedRefresh['refresh']
+  readonly summaryForPage: (summary: ModelProviderSummary) => ModelProviderSummary
+  readonly confirmedWrites: Pick<ConfirmedWrites, 'run'>
+}
 
 export interface ApplicationServices {
   readonly repository: ResearchRepository
-  readonly discovery: DiscoveryService
   readonly discover: DiscoverService
   readonly provider: ProviderService
   readonly analysis: AnalysisService
   readonly agents: LocalAgentService
   readonly promotion: LlmWikiPromotionService
   readonly inboxCapture?: LlmWikiInboxService
-  readonly wiki: Pick<LlmWikiLibrary, 'status' | 'open'> &
-    Partial<Pick<LlmWikiLibrary, 'statusBatch'>>
-  readonly wikiSettings?: {
-    get(): Promise<LlmWikiVaultDiagnostics>
-    save(vaultPath: string | null): Promise<LlmWikiVaultDiagnostics>
-  }
-  readonly daily: Pick<LlmWikiDaily, 'snapshot' | 'open'>
+  readonly wiki: Pick<LlmWikiLibrary, 'open'> &
+    Partial<Pick<LlmWikiLibrary, 'statusBatch' | 'clearCache'>>
+  readonly reader?: ReaderService
+  /** It owns every write of its data, also into the old tables. */
+  readonly library: LibraryService
+  readonly unified: UnifiedServices
   readonly credentials?: () => { githubToken?: string; huggingFaceToken?: string }
-  readonly testProvider: (
-    profile: Awaited<ReturnType<ProviderService['getConnectionTestProfile']>>
-  ) => Promise<ProviderConnectionResult>
 }
 
 export interface WindowContext {
   readonly ownerId: string
   isAvailable(): boolean
-  setDirty(value: boolean): void
-  confirmDiscard(): Promise<boolean>
+  /** False for ever after this window was left. */
+  readonly stillWanted: StillWanted
+  /** The saved language of the interface. No page sends it. */
+  readonly language: () => UiLanguage
   confirmPromotion(): Promise<boolean>
   confirmInboxCapture?(): Promise<boolean>
   chooseLlmWikiVaultFolder?(): Promise<LlmWikiFolderChoice>
-  contextMenu(target: ContextMenuTarget): Promise<ContextMenuOutcome>
-  accent(): SystemAccentName | null
+  chooseReaderFolder?(): Promise<LlmWikiFolderChoice>
+  /** Opens the share menu; false when this system or window cannot show it. */
+  shareLink?(request: ShareLinkRequest): Promise<boolean>
 }
 
-/** One validated service session per owning window, independent of the presentation engine. */
+/** What the page gets, except `unified`, whose channels `unifiedHandlers.ts` answers. */
+export type WindowApi = Omit<TheRSSApi, 'unified'>
+
+/** One validated service session per owning window. */
 export class WindowApplication {
-  readonly api: TheRSSApi
+  readonly api: WindowApi
   private closed = false
-  private dirty = false
   private readonly pending = new Set<Promise<unknown>>()
   private activeRun: { runId: string; controller: AbortController } | null = null
   private readonly progressListeners = new Set<(value: DiscoverRunProgress) => void>()
   private readonly commandListeners = new Set<(value: AppCommand) => void>()
-  private readonly accentListeners = new Set<(value: SystemAccentName | null) => void>()
 
   constructor(
     private readonly services: ApplicationServices,
     private readonly context: WindowContext
   ) {
-    const { repository, discovery, discover, provider, analysis, agents, promotion } = services
+    const { repository, discover, provider, analysis, agents, promotion } = services
+    const { stillWanted } = context
     const task = <T>(operation: () => T | Promise<T>): Promise<T> => this.task(operation)
+    /** What an analysis takes along when it starts. The language is read only here. */
+    const taskStart = () => ({ stillWanted, language: context.language() })
     this.api = {
+      library: this.libraryApi(),
       onAppCommand: (listener) => this.subscribe(this.commandListeners, listener),
-      onSystemAccentChange: (listener) => this.subscribe(this.accentListeners, listener),
       onDiscoverProgress: (listener) => this.subscribe(this.progressListeners, listener),
-      showContextMenu: (candidate) =>
-        task(() => context.contextMenu(contextMenuTargetSchema.parse(candidate))),
-      getSystemAccent: () => task(() => context.accent()),
-      getDashboard: () => task(() => repository.getDashboardSnapshot()),
+      // The state of each source, without the old profile and the old inbox.
+      getSourceHealth: (...args) =>
+        task(() => {
+          noArguments.parse(args)
+          return repository.getSourceHealth()
+        }),
       getSourceContent: (candidate) =>
         task(() => repository.getSourceContentSnapshot(source.parse(candidate))),
       refreshSourceContent: (candidate) =>
-        task(() => discovery.refreshSourceContent(source.parse(candidate), this.credentials())),
-      getInterestProfile: () => task(() => repository.getInterestProfile()),
-      saveInterestProfile: (candidate) =>
-        task(() => {
-          repository.saveInterestProfile(interestProfileSchema.parse(candidate))
-          return repository.getDashboardSnapshot()
+        task(async () => {
+          const id = source.parse(candidate)
+          try {
+            return await services.unified.refreshSource(id, this.credentials(), () =>
+              isWanted(stillWanted)
+            )
+          } catch (error) {
+            throw refreshErrorForPage(error, stillWanted)
+          }
         }),
-      refresh: () => task(() => discovery.refresh(this.credentials())),
-      searchLocal: (candidate, scope) =>
-        task(() =>
-          repository.searchLocal(
-            localSearchQuerySchema.parse(candidate),
-            optionalLocalSearchScopeSchema.parse(scope)
-          )
-        ),
       getLocalResearch: (candidate) =>
         task(async () => {
           const target = localResearchTargetSchema.parse(candidate)
@@ -198,51 +227,34 @@ export class WindowApplication {
           return { runId, canceled }
         }),
       getLatestDiscover: () => task(() => repository.getLatestDiscoverSnapshot()),
-      getAnalytics: () => task(() => repository.getAnalyticsSnapshot()),
-      saveDiscoverResult: (sessionId, id) =>
+      // The complete argument list is checked, so a caller cannot pass anything unnoticed.
+      getRecentDiscover: (...args) =>
         task(() => {
-          const validated = resultInput.parse({ sessionId, itemId: id })
-          repository.saveDiscoverResult(validated.sessionId, validated.itemId)
-          return repository.getDashboardSnapshot()
+          noArguments.parse(args)
+          return discoverSessionSummariesSchema.parse(repository.getRecentDiscover())
         }),
-      setTriageState: (id, state) =>
+      findLocalPaper: (...args) =>
         task(() => {
-          const validated = triageInput.parse({ id, state })
-          repository.setTriageState(validated.id, validated.state)
-          return repository.getDashboardSnapshot()
+          const [arxivId] = z.tuple([localPaperIdSchema]).parse(args)
+          return localPaperLookupSchema.parse(repository.findLocalPaper(arxivId))
+        }),
+      shareLink: (...args) =>
+        task(async () => {
+          const [request] = z.tuple([shareLinkRequestSchema]).parse(args)
+          if (!context.shareLink) throw new Error('The share menu is unavailable')
+          return shareLinkResultSchema.parse({ shown: await context.shareLink(request) })
         }),
       getSavedSourceUpdate: (id) => task(() => repository.getSavedSourceUpdate(itemId.parse(id))),
       applySavedSourceUpdate: (candidate) =>
         task(() => {
           const input = savedSourceUpdateRequestSchema.parse(candidate)
-          const status = repository.applySavedSourceUpdate(input)
-          return {
-            status,
-            item: repository.getDiscoveryItem(input.itemId),
-            dashboard: repository.getDashboardSnapshot()
-          }
+          const status = services.library.applySavedSourceUpdate(input)
+          return { status, item: repository.getDiscoveryItem(input.itemId) }
         }),
-      getModelProvider: () => task(() => provider.getSummary()),
-      saveModelProvider: (candidate) => task(() => provider.save(candidate)),
-      testModelProvider: (candidate) =>
-        task(async () => services.testProvider(await provider.getConnectionTestProfile(candidate))),
-      clearModelProviderCredential: () => task(() => provider.clearCredential()),
-      setSettingsDirty: (candidate) => {
-        if (this.closed || !context.isAvailable()) return
-        const parsed = z.boolean().safeParse(candidate)
-        if (!parsed.success) return
-        this.dirty = parsed.data
-        context.setDirty(this.dirty)
-      },
-      confirmDiscardSettings: () =>
-        task(async () => {
-          if (!this.dirty) return true
-          const accepted = await context.confirmDiscard()
-          if (accepted) {
-            this.dirty = false
-            context.setDirty(false)
-          }
-          return accepted
+      getModelProvider: () =>
+        task(() => {
+          const summary = provider.getSummary()
+          return summary && services.unified.summaryForPage(summary)
         }),
       getDiscoverSourcePreference: () => task(() => repository.getDiscoverSourcePreference()),
       saveDiscoverSourcePreference: (candidate) =>
@@ -261,68 +273,88 @@ export class WindowApplication {
         ),
       getLocalAgentStatuses: () => task(() => agents.getStatuses()),
       analyzeItem: (id, candidate) =>
-        task(() => analysis.analyzeItem(itemId.parse(id), { runner: runner.parse(candidate) })),
+        task(() => {
+          const options = { runner: runner.parse(candidate), ...taskStart() }
+          const input = [itemId.parse(id), options] as const
+          return this.oldWrite(() => analysis.analyzeItem(...input))
+        }),
       analyzeDiscoverResult: (sessionId, id, candidate) =>
         task(() => {
           const input = resultInput
             .extend({ runner })
             .parse({ sessionId, itemId: id, runner: candidate })
-          repository.materializeDiscoverResultForAnalysis(input.sessionId, input.itemId)
-          return analysis.analyzeItem(input.itemId, { runner: input.runner })
+          const options = { runner: input.runner, ...taskStart() }
+          return this.oldWrite(() => {
+            services.library.useSessionItem('analysis', input.sessionId, input.itemId)
+            return analysis.analyzeItem(input.itemId, options)
+          })
         }),
       getLatestAnalysis: (id) => task(() => repository.getLatestAnalysis(itemId.parse(id))),
       getAnalysisArtifact: (id) => task(() => analysis.getAnalysisArtifact(itemId.parse(id))),
       previewLlmWikiPromotion: (id, sessionId) =>
-        task(() => {
+        this.wikiTask(() => {
           const input = llmWikiPromotionPreviewRequestSchema.parse({ itemId: id, sessionId })
-          if (input.sessionId)
-            repository.materializeDiscoverResultForLlmWikiPromotion(input.sessionId, input.itemId)
-          return promotion.preview(input.itemId, context.ownerId)
+          return this.oldWrite(() => {
+            if (input.sessionId)
+              services.library.useSessionItem('promotion', input.sessionId, input.itemId)
+            return promotion.preview(input.itemId, context.ownerId, stillWanted)
+          })
         }),
       confirmLlmWikiPromotion: (id) =>
-        task(async () => {
+        this.wikiTask(async () => {
           const { previewId } = llmWikiPromotionConfirmRequestSchema.parse({ previewId: id })
-          if (!(await context.confirmPromotion()) || !context.isAvailable())
-            return promotion.cancel(previewId, context.ownerId)
-          return promotion.confirm(previewId, context.ownerId)
+          const isConfirmed = await context.confirmPromotion()
+          if (!isWanted(stillWanted)) return this.dropPreviews(promotion)
+          if (!isConfirmed || !context.isAvailable())
+            return promotion.cancel(previewId, context.ownerId, stillWanted)
+          try {
+            return await this.confirmedWrite(() => promotion.confirm(previewId, context.ownerId))
+          } finally {
+            // The vault may have changed, so a scan that started earlier must not be shown.
+            services.wiki?.clearCache?.()
+          }
         }),
       cancelLlmWikiPromotion: (id) =>
-        task(() =>
+        this.wikiTask(() =>
           promotion.cancel(
             llmWikiPromotionConfirmRequestSchema.parse({ previewId: id }).previewId,
-            context.ownerId
+            context.ownerId,
+            stillWanted
           )
         ),
       getLatestLlmWikiPromotion: (id) => task(() => promotion.getLatest(itemId.parse(id))),
       previewLlmWikiInboxCapture: (id, sessionId) =>
-        task(() => {
+        this.wikiTask(() => {
           if (!services.inboxCapture)
             throw new Error('llm-wiki Inbox capture service is unavailable')
           const input = llmWikiInboxPreviewRequestSchema.parse({ itemId: id, sessionId })
-          if (input.sessionId)
-            repository.materializeDiscoverResultForLlmWikiInboxCapture(
-              input.sessionId,
-              input.itemId
-            )
-          return services.inboxCapture.preview(input.itemId, context.ownerId)
+          const { inboxCapture } = services
+          return this.oldWrite(() => {
+            if (input.sessionId)
+              services.library.useSessionItem('capture', input.sessionId, input.itemId)
+            return inboxCapture.preview(input.itemId, context.ownerId, stillWanted)
+          })
         }),
       confirmLlmWikiInboxCapture: (id) =>
-        task(async () => {
+        this.wikiTask(async () => {
           if (!services.inboxCapture)
             throw new Error('llm-wiki Inbox capture service is unavailable')
+          const { inboxCapture } = services
           const { previewId } = llmWikiInboxConfirmRequestSchema.parse({ previewId: id })
-          const confirm = context.confirmInboxCapture ?? context.confirmPromotion
-          if (!(await confirm()) || !context.isAvailable())
-            return services.inboxCapture.cancel(previewId, context.ownerId)
-          return services.inboxCapture.confirm(previewId, context.ownerId)
+          const isConfirmed = await (context.confirmInboxCapture ?? context.confirmPromotion)()
+          if (!isWanted(stillWanted)) return this.dropPreviews(inboxCapture)
+          if (!isConfirmed || !context.isAvailable())
+            return inboxCapture.cancel(previewId, context.ownerId, stillWanted)
+          return this.confirmedWrite(() => inboxCapture.confirm(previewId, context.ownerId))
         }),
       cancelLlmWikiInboxCapture: (id) =>
-        task(() => {
+        this.wikiTask(() => {
           if (!services.inboxCapture)
             throw new Error('llm-wiki Inbox capture service is unavailable')
           return services.inboxCapture.cancel(
             llmWikiInboxConfirmRequestSchema.parse({ previewId: id }).previewId,
-            context.ownerId
+            context.ownerId,
+            stillWanted
           )
         }),
       getLatestLlmWikiInboxCapture: (id) =>
@@ -331,12 +363,6 @@ export class WindowApplication {
             throw new Error('llm-wiki Inbox capture service is unavailable')
           return services.inboxCapture.getLatest(itemId.parse(id))
         }),
-      getLlmWikiStatus: (candidate) =>
-        task(async () =>
-          llmWikiLibraryStatusSchema.parse(
-            await services.wiki.status(llmWikiStatusRequestSchema.parse(candidate))
-          )
-        ),
       getLlmWikiStatuses: (candidate) =>
         task(async () => {
           const request = llmWikiBatchStatusRequestSchema.parse(candidate)
@@ -346,35 +372,58 @@ export class WindowApplication {
         }),
       openLlmWikiNote: (candidate) =>
         task(() => services.wiki.open(llmWikiArxivIdSchema.parse(candidate))),
-      getLlmWikiSettings: () =>
-        task(async () => {
-          if (!services.wikiSettings) throw new Error('llm-wiki settings service is unavailable')
-          return llmWikiVaultDiagnosticsSchema.parse(await services.wikiSettings.get())
-        }),
-      saveLlmWikiVaultPath: (candidate) =>
-        task(async () => {
-          const vaultPath = llmWikiVaultPathSchema.parse(candidate)
-          if (!services.wikiSettings) throw new Error('llm-wiki settings service is unavailable')
-          return llmWikiVaultDiagnosticsSchema.parse(await services.wikiSettings.save(vaultPath))
-        }),
       chooseLlmWikiVaultFolder: () =>
         task(async () => {
           if (!context.chooseLlmWikiVaultFolder)
             throw new Error('llm-wiki folder picker is unavailable')
           return llmWikiFolderChoiceSchema.parse(await context.chooseLlmWikiVaultFolder())
         }),
-      getLlmWikiDaily: () =>
-        task(async () => llmWikiDailySnapshotSchema.parse(await services.daily.snapshot())),
-      openLlmWikiDaily: (candidate) =>
-        task(() => services.daily.open(llmWikiDailyOpenRequestSchema.parse(candidate)))
+      getReaderConfig: () =>
+        task(async () => {
+          if (!services.reader) throw new Error('Reader service is unavailable')
+          return readerConfigSnapshotSchema.parse(await services.reader.getConfig(stillWanted))
+        }),
+      saveReaderSettings: (candidate) =>
+        task(async () => {
+          if (!services.reader) throw new Error('Reader service is unavailable')
+          const validated = parseStrictReaderSettings(candidate)
+          return readerConfigSnapshotSchema.parse(
+            await services.reader.saveSettings(validated, stillWanted)
+          )
+        }),
+      confirmReaderRoot: (token) =>
+        task(async () => {
+          if (!services.reader) throw new Error('Reader service is unavailable')
+          const validated = readerRootConfirmationTokenSchema.parse(token)
+          return readerConfigSnapshotSchema.parse(
+            await services.reader.confirmRoot(validated, stillWanted)
+          )
+        }),
+      chooseReaderFolder: () =>
+        task(async () => {
+          const choose = context.chooseReaderFolder ?? context.chooseLlmWikiVaultFolder
+          if (!choose) throw new Error('Reader folder picker is unavailable')
+          return llmWikiFolderChoiceSchema.parse(await choose())
+        }),
+      readReaderReport: (candidate) =>
+        task(async () => {
+          if (!services.reader) throw new Error('Reader service is unavailable')
+          const request = readerReportRequestSchema.parse(candidate)
+          return readerReportEnvelopeSchema.parse(
+            await services.reader.readReport(request, stillWanted)
+          )
+        }),
+      openReaderInObsidian: (candidate) =>
+        task(async () => {
+          if (!services.reader) throw new Error('Reader service is unavailable')
+          const request = readerObsidianOpenRequestSchema.parse(candidate)
+          return services.reader.openInObsidian(request, stillWanted)
+        })
     }
   }
 
   command(command: AppCommand): void {
     if (!this.closed) this.commandListeners.forEach((listener) => listener(command))
-  }
-  accentChanged(accent: SystemAccentName | null): void {
-    if (!this.closed) this.accentListeners.forEach((listener) => listener(accent))
   }
 
   async shutdown(): Promise<void> {
@@ -382,10 +431,45 @@ export class WindowApplication {
     this.activeRun?.controller.abort()
     this.progressListeners.clear()
     this.commandListeners.clear()
-    this.accentListeners.clear()
     await Promise.allSettled([...this.pending])
     await this.services.promotion.disposeOwner(this.context.ownerId)
     await this.services.inboxCapture?.disposeOwner(this.context.ownerId)
+  }
+
+  /** A write into the old tables waits for the library, which takes its result over at once. */
+  private oldWrite<T>(write: () => T | Promise<T>): Promise<T> {
+    return this.services.library.withOldWrite(write, this.context.stillWanted)
+  }
+
+  /** From here to the end of its cleanup nothing stops this write, not even leaving the window. */
+  private confirmedWrite<T>(write: () => Promise<T>): Promise<T> {
+    const { library, unified } = this.services
+    return unified.confirmedWrites.run(() => library.withOldWrite(write))
+  }
+
+  /** A window that was left while its dialog was open writes nothing, not even a receipt. */
+  private async dropPreviews(previews: {
+    disposeOwner(ownerId: string): Promise<void>
+  }): Promise<never> {
+    await previews.disposeOwner(this.context.ownerId)
+    throw new NoLongerWantedError()
+  }
+
+  private wikiTask<T>(operation: () => T | Promise<T>): Promise<T> {
+    return this.services.unified.canWriteWiki
+      ? this.task(operation)
+      : Promise.reject(new Error('This application does not write into the wiki'))
+  }
+
+  /** The service checks the complete argument list of each method. */
+  private libraryApi(): LibraryApi {
+    const { library } = this.services
+    const methods = Object.keys(LIBRARY_CHANNELS).map((name) => [
+      name,
+      (...args: unknown[]) =>
+        this.task(() => library.call(name as keyof LibraryApi, args, this.context.stillWanted))
+    ])
+    return Object.fromEntries(methods) as LibraryApi
   }
 
   private subscribe<T>(
@@ -403,7 +487,8 @@ export class WindowApplication {
   }
 
   private task<T>(operation: () => T | Promise<T>): Promise<T> {
-    if (this.closed || !this.context.isAvailable())
+    // A window that was left can still send for a moment before it closes.
+    if (this.closed || !this.context.isAvailable() || !isWanted(this.context.stillWanted))
       return Promise.reject(new Error('Application window is closed'))
     let promise: Promise<T>
     try {
@@ -432,6 +517,7 @@ export class WindowApplication {
       return await operation({
         ...this.credentials(),
         signal: controller.signal,
+        stillWanted: this.context.stillWanted,
         onProgress: (progress) => {
           if (!this.closed && this.context.isAvailable())
             this.progressListeners.forEach((listener) => listener({ ...progress, runId }))

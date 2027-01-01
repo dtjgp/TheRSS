@@ -2,14 +2,11 @@ import { lstat, mkdir, mkdtemp, readdir, realpath, rm, symlink, writeFile } from
 import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import {
-  llmWikiVaultDiagnosticsSchema,
-  type LlmWikiVaultDiagnostics
-} from '../../shared/llmWikiSettings'
-import { LlmWikiDaily } from './llmWikiDaily'
+import { llmWikiVaultDiagnosticsSchema } from '../../shared/llmWikiSettings'
+import type { WikiDiagnostics } from '../../shared/unifiedSettings'
 import {
   defaultLlmWikiVaultPath,
-  diagnoseLlmWikiVault,
+  inspectLlmWikiVault,
   resolveLlmWikiVaultLocation,
   resolveOperationalLlmWikiVaultRoot
 } from './llmWikiDiagnostics'
@@ -35,7 +32,16 @@ async function tree(root: string): Promise<string[]> {
   return entries.map((entry) => `${entry.parentPath}/${entry.name}`).sort()
 }
 
-function check(diagnostics: LlmWikiVaultDiagnostics, id: string) {
+/** What the settings page gets about a selected folder. */
+async function inspect(
+  options: Parameters<typeof inspectLlmWikiVault>[0]
+): Promise<WikiDiagnostics> {
+  const diagnostics = await inspectLlmWikiVault(options)
+  if (!diagnostics) throw new Error('Expected a selected folder')
+  return diagnostics
+}
+
+function check(diagnostics: WikiDiagnostics, id: string) {
   return diagnostics.checks.find((candidate) => candidate.id === id)
 }
 
@@ -86,7 +92,7 @@ describe('llm-wiki vault diagnostics', () => {
   it('reports a complete custom vault as ready without changing it', async () => {
     const root = await vault()
     const before = await tree(root)
-    const diagnostics = await diagnoseLlmWikiVault({
+    const diagnostics = await inspect({
       customPath: root,
       envPath: undefined,
       defaultPath: '/vaults/default',
@@ -112,7 +118,7 @@ describe('llm-wiki vault diagnostics', () => {
   it('reports a missing vault folder as unavailable with a remediation and no writes', async () => {
     const parent = await vault()
     const missing = join(parent, 'missing-vault')
-    const diagnostics = await diagnoseLlmWikiVault({
+    const diagnostics = await inspect({
       customPath: missing,
       envPath: undefined,
       defaultPath: '/vaults/default',
@@ -134,12 +140,12 @@ describe('llm-wiki vault diagnostics', () => {
     const link = `${root}-link`
     roots.push(link)
     await symlink(root, link)
-    const linked = await diagnoseLlmWikiVault({ customPath: link, envPath: undefined, now })
+    const linked = await inspect({ customPath: link, envPath: undefined, now })
     expect(linked.status).toBe('unavailable')
     expect(check(linked, 'vault-root')?.detail).toContain('symbolic link')
 
     const file = join(root, 'AGENTS.md')
-    const notDirectory = await diagnoseLlmWikiVault({ customPath: file, envPath: undefined, now })
+    const notDirectory = await inspect({ customPath: file, envPath: undefined, now })
     expect(notDirectory.status).toBe('unavailable')
     expect(check(notDirectory, 'vault-root')?.detail).toContain('not a folder')
   })
@@ -150,7 +156,7 @@ describe('llm-wiki vault diagnostics', () => {
     await symlink(join(root, 'real-agents.md'), join(root, 'AGENTS.md'))
     await mkdir(join(root, 'elsewhere'))
     await symlink(join(root, 'elsewhere'), join(root, 'raw', 'paper_records'))
-    const diagnostics = await diagnoseLlmWikiVault({ customPath: root, envPath: undefined, now })
+    const diagnostics = await inspect({ customPath: root, envPath: undefined, now })
 
     expect(diagnostics.status).toBe('incomplete')
     expect(check(diagnostics, 'vault-root')?.status).toBe('ok')
@@ -168,7 +174,7 @@ describe('llm-wiki vault diagnostics', () => {
 
   it('warns when the environment variable overrides a saved folder', async () => {
     const root = await vault()
-    const diagnostics = await diagnoseLlmWikiVault({
+    const diagnostics = await inspect({
       customPath: '/vaults/saved',
       envPath: root,
       defaultPath: '/vaults/default',
@@ -187,7 +193,7 @@ describe('llm-wiki vault diagnostics', () => {
       detail: expect.stringContaining('THERSS_LLM_WIKI_PATH'),
       remediation: expect.stringContaining('THERSS_LLM_WIKI_PATH')
     })
-    const withoutSaved = await diagnoseLlmWikiVault({ customPath: null, envPath: root, now })
+    const withoutSaved = await inspect({ customPath: null, envPath: root, now })
     expect(check(withoutSaved, 'env-override')).toBeUndefined()
   })
 
@@ -203,7 +209,7 @@ describe('llm-wiki vault diagnostics', () => {
     ]
     const lstatSpy = vi.fn((path: string) => lstat(path))
     for (const envPath of cases) {
-      const diagnostics = await diagnoseLlmWikiVault({
+      const diagnostics = await inspect({
         customPath: null,
         envPath,
         now,
@@ -253,7 +259,7 @@ describe('llm-wiki vault diagnostics', () => {
     const alias = join(parent, 'alias')
     await symlink(realBase, alias)
 
-    const diagnostics = await diagnoseLlmWikiVault({
+    const diagnostics = await inspect({
       customPath: join(alias, 'vault'),
       envPath: undefined,
       now
@@ -266,24 +272,24 @@ describe('llm-wiki vault diagnostics', () => {
     const dotted = `${realBase}/./vault//.`
     const repeated = `${realBase}///vault//`
     for (const variant of [dotted, repeated]) {
-      const ok = await diagnoseLlmWikiVault({ customPath: variant, envPath: undefined, now })
+      const ok = await inspect({ customPath: variant, envPath: undefined, now })
       expect(ok.status).toBe('ready')
       expect(ok.resolvedPath).toBe(realVault)
     }
 
     // Operational readers pass on the real vault, and reject the same vault behind a symlink ancestor.
-    const realDaily = new LlmWikiDaily({ vaultRoot: realVault, openExternal: vi.fn() })
-    expect((await realDaily.snapshot()).status).toBe('missing')
-    const aliasedRoot = join(alias, 'vault')
-    const library = new LlmWikiLibrary({ vaultRoot: aliasedRoot, openExternal: vi.fn() })
-    expect((await library.status({ arxivId: '2610.00001' })).status).toBe('unavailable')
-    const daily = new LlmWikiDaily({ vaultRoot: aliasedRoot, openExternal: vi.fn() })
-    expect((await daily.snapshot()).status).toBe('unavailable')
+    const statusIn = async (vaultRoot: string) => {
+      const library = new LlmWikiLibrary({ vaultRoot, openExternal: vi.fn() })
+      const { statuses } = await library.statusBatch({ arxivIds: ['2610.00001'] })
+      return statuses['2610.00001']?.status
+    }
+    expect(await statusIn(realVault)).toBe('not-found')
+    expect(await statusIn(join(alias, 'vault'))).toBe('unavailable')
   })
 
   it('returns structured unavailable when realpath fails after lstat succeeds', async () => {
     const root = await vault()
-    const diagnostics = await diagnoseLlmWikiVault({
+    const diagnostics = await inspect({
       customPath: root,
       envPath: undefined,
       now,

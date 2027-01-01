@@ -2,7 +2,7 @@
 
 ## User outcome
 
-From an arXiv paper in Discover or Saved, the user can select `Promote to llm-wiki`, inspect the
+From an arXiv paper in the reading pane, the user can select `提升到知识库…`, inspect the
 resolved vault, L1/L2 route, verified PDF facts, evidence boundary, and exact target paths, then
 confirm or cancel. A successful confirmation stores the official PDF, same-basename paper-record
 sidecar, full-text L1/L2 analysis note, bidirectional links to 1–4 existing Topic/Method pages,
@@ -49,7 +49,7 @@ index/log entries, and automation audit in the live llm-wiki paths.
 - `log.md`
 - `Automation_Conversations/YYYY-MM-DD__therss-paper-promotion__*.md`
 
-Newly confirmed sidecars include the exact canonical `paper_note` link. The native reader's
+Newly confirmed sidecars include the exact canonical `paper_note` link. The reading pane's
 read-only membership check can open that note (or a record-only sidecar) in Obsidian. Its bounded
 metadata cache and explicit Recheck action are described in ADR 0012; old receipts alone never
 establish current membership. No existing vault record is migrated by a membership check.

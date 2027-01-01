@@ -31,7 +31,7 @@
 
 ## Confirmed local context
 
-- Target path `/Users/dtjgp/Projects/TheRSS` was absent before this project was initialized on 2026-08-15.
+- Target path `~/Projects/TheRSS` was absent before this project was initialized on 2026-08-15.
 - Existing llm-wiki remains a separate canonical research knowledge base; TheRSS should integrate through narrow, previewable interfaces rather than owning the vault.
 - The previous RSSReader application data and updater artifacts were removed from their active paths before this project began.
 
@@ -164,7 +164,7 @@ TheRSS wins by combining deterministic, provenance-preserving discovery with a d
 - Keep: `.git`, all tracked/current source work, `node_modules` (active installed dependency tree), `assets/brand/therss-icon-v1.png` through `v5.png`, their design notes, `build/icon.png`, and superseded architecture decisions.
 - The only source-tree sync remnants are the intentional database migration and regression test that delete withdrawn sync tables/credential ciphertext. They remain active safety behavior. The former implementation directories `src/core/sync/google` and `.github/ISSUE_TEMPLATE` are empty.
 - Recoverable cleanup manifest: root `.DS_Store`; `out`; `coverage`; `playwright-report`; `test-results`; the two empty directories above; and every child of `release/` except `release/mac-arm64/TheRSS.app`. The retained app is the current v5-icon installation candidate.
-- The manifest was moved to `/Users/dtjgp/.Trash/TheRSS-cleanup-20260816-phase12/`. Post-move checks confirmed all source paths absent and all recovery targets present; `release/mac-arm64/TheRSS.app` remains intact with `CFBundleIconFile = icon.icns`.
+- The manifest was moved to `~/.Trash/TheRSS-cleanup-20260816-phase12/`. Post-move checks confirmed all source paths absent and all recovery targets present; `release/mac-arm64/TheRSS.app` remains intact with `CFBundleIconFile = icon.icns`.
 - Static reachability audit: all 48 TypeScript/TSX files are reachable from Electron main/preload/renderer, MCP, declaration, or test entries; no orphan source file was found. The only unresolved relative import was the expected CSS side-effect import. TypeScript also passed with `--noUnusedLocals --noUnusedParameters`.
 - Dependency audit: `npm ls --depth=0` is complete with no missing/extraneous top-level packages; `npm prune --dry-run` proposed no removals. `node_modules` is therefore active, not obsolete residue.
 - Content hashing found one deliberate duplicate: `assets/brand/therss-icon-v5.png` and `build/icon.png`. Keep both because the former is the approved design source and the latter is the stable Electron Builder input.
@@ -273,7 +273,7 @@ src/renderer/src/App.test.tsx` -> 4 files / 54 tests.
 - A stylesheet contract prevents the legacy palette from returning and verifies all six per-view mappings. Electron E2E checks the actual computed navigation colors and dark appearance, not only source tokens.
 - Rendered screenshots were inspected for onboarding, Interests, Today light, Today dark, Models, Discover, and Data Analytics; no visual blocker remained.
 - Final verification: `npm run check` passed 26 test files / 133 tests with 93.93% statements, 84.45% branches, 94.83% functions, and 96.02% lines; the full Electron E2E passed.
-- The arm64 release and installed app both passed `npm run smoke:package`. The installed app is `/Users/dtjgp/Applications/TheRSS Dev.app`; rollback artifacts are `/Users/dtjgp/Applications/TheRSS Dev.backup-2026-08-18T15-19-57-799Z.app` and `/Users/dtjgp/Library/Application Support/therss/backups/therss-2026-08-18T15-19-57-799Z.sqlite`.
+- The arm64 release and installed app both passed `npm run smoke:package`. The installed app is `~/Applications/TheRSS Dev.app`; rollback artifacts are `~/Applications/TheRSS Dev.backup-2026-08-18T15-19-57-799Z.app` and `~/Library/Application Support/therss/backups/therss-2026-08-18T15-19-57-799Z.sqlite`.
 - The release and installed `app.asar` files share SHA-256 `4d93e244abec0ef0f0f9a295c2929fb62ac0e01b617840e5fde96a6c70c37e9d`, confirming that the verified build is the installed build.
 
 ## 2026-08-18 Apple-native interaction correctness
@@ -287,12 +287,12 @@ src/renderer/src/App.test.tsx` -> 4 files / 54 tests.
 - Light-mode secondary labels and small blue/green/red/indigo/purple/teal/cyan/saved foregrounds use readable semantic text tokens; global and form errors announce with `role=alert`, while loading and triage feedback use `role=status`.
 - Current-run baseline and final captures covered onboarding, Interests, Today light/dark, Models, Discover, and Data Analytics at the same logical 1360×880 viewport. All 14 before/after files and all seven final captures were opened and inspected; no clipping, overlap, broken dark mode, or navigation inconsistency remained.
 - Final verification: `npm run check` passed 27 test files / 141 tests with 93.55% statements, 84.10% branches, 93.95% functions, and 95.74% lines; Electron fixture passed 1/1 in 5.2 seconds; production-only `npm audit --omit=dev --audit-level=high` found zero vulnerabilities.
-- The final unsigned arm64 build installed to `/Users/dtjgp/Applications/TheRSS Dev.app` and passed packaged-app smoke. Immediate rollback artifacts are `/Users/dtjgp/Applications/TheRSS Dev.backup-2026-08-18T16-32-40-294Z.app` and `/Users/dtjgp/Library/Application Support/therss/backups/therss-2026-08-18T16-32-40-294Z.sqlite`.
+- The final unsigned arm64 build installed to `~/Applications/TheRSS Dev.app` and passed packaged-app smoke. Immediate rollback artifacts are `~/Applications/TheRSS Dev.backup-2026-08-18T16-32-40-294Z.app` and `~/Library/Application Support/therss/backups/therss-2026-08-18T16-32-40-294Z.sqlite`.
 - Release and installed `app.asar` files share SHA-256 `43765d677b32a93944bf48c386337578da04a3e1627c9e595bb2f4951221e12e`, confirming that the smoke-tested installation contains the final source result.
 
 ## 2026-08-19 paper-specific llm-wiki L1 analysis
 
-- The source template is `/Users/dtjgp/Obsidian/llm-wiki/Templates/Paper_Note_L1.md`.
+- The source template is `~/Obsidian/llm-wiki/Templates/Paper_Note_L1.md`.
 - Its decision-bearing sequence is: quick decision card, TL;DR, basic information, contribution/novelty map, technical core, claim-evidence ledger, experiments/reproducibility, reuse feasibility, reviewer evaluation, and current-project next step.
 - The template explicitly requires `[TBD]` for unverified facts and separation of author-reported claims, reproduced results, and analyst inference.
 - TheRSS currently sends only bounded discovery metadata to models/local agents, stores `promptVersion` plus a source hash, and renders the selected artifact below actions. Paper-specific routing can therefore remain inside the existing typed analysis boundary, but the paper prompt must disclose `abstract-only` evidence and the renderer must move the paper artifact immediately below the summary.
@@ -334,7 +334,7 @@ src/renderer/src/App.test.tsx` -> 4 files / 54 tests.
 - Discover cards still expose a one-way `Save result` text action even though Saved already has the
   required accessible outline/filled `Star` toggle and the repository supports `saved -> viewed`.
 - The existing paper analysis path already mirrors the live
-  `/Users/dtjgp/Obsidian/llm-wiki/Templates/Paper_Note_L1.md` decision/evidence sequence under prompt
+  `~/Obsidian/llm-wiki/Templates/Paper_Note_L1.md` decision/evidence sequence under prompt
   version `llm-wiki-paper-l1-v1`; no new template or vault runtime access is needed.
 - Direct analysis of an unsaved Discover result needs a local `discovery_item` row before
   `AnalysisService.analyzeItem` can run. Promotion for analysis must remain distinct from the Saved

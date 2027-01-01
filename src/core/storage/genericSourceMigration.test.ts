@@ -2,6 +2,7 @@ import Database from 'better-sqlite3'
 import { describe, expect, it } from 'vitest'
 import type { RankedDiscoveryItem } from '../../shared/discovery'
 import { ResearchRepository } from './researchRepository'
+import { readStatistics } from './statisticsRepository'
 
 function createLegacyDatabase(): Database.Database {
   const database = new Database(':memory:')
@@ -125,9 +126,10 @@ describe('generic source migration', () => {
       id: 'analysis:legacy',
       content: 'Preserved analysis'
     })
-    expect(
-      repository.getAnalyticsSnapshot(new Date('2026-08-19T12:00:00.000Z')).totals
-    ).toMatchObject({ todayResults: 2, deepAnalyses: 1 })
+    expect(readStatistics(database, new Date('2026-08-19T12:00:00.000Z'), 7)).toMatchObject({
+      legacyToday: { allTime: 2 },
+      allTime: { analyses: 1 }
+    })
     expect(database.pragma('foreign_key_check')).toEqual([])
     for (const table of ['discovery_item', 'source_run', 'source_search_event']) {
       const row = database

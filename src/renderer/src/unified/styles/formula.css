@@ -1,0 +1,206 @@
+/*
+ * Typeset formulas. The `tml-`, `chr-` and strike rules are the parts of the Temml 0.14.1 style sheet
+ * (MIT, see assets/third-party-licenses) that Chromium needs. `typesetFormula.ts` lets only these
+ * class names through.
+ */
+
+/* A flex box keeps the baseline of the formula although a wide one scrolls inside itself. */
+.tr-formula {
+  display: inline-flex;
+  max-width: 100%;
+  overflow: auto hidden;
+}
+
+.tr-formula--display {
+  display: flex;
+  margin: 0 0 12px;
+  padding: 4px 0;
+}
+
+.tr-formula math {
+  flex: none;
+  font: normal 1.0625em / normal var(--tr-font-math);
+  font-feature-settings: 'dtls' off;
+  letter-spacing: normal;
+  overflow-wrap: normal;
+  text-indent: 0;
+  white-space: nowrap;
+}
+
+/* Centered while it fits; a wider formula starts at the left and can be scrolled completely. */
+.tr-formula--display math {
+  min-width: 100%;
+  width: max-content;
+  font-size: 18px;
+}
+
+.tr-formula math * {
+  border-color: currentColor;
+}
+
+/*
+ * Chromium decides where to paint a brace or arrow from its size before stretching, so the ends of a
+ * long one can be missing. A transparent outline makes that area larger; it does not change the
+ * layout or the scroll width.
+ */
+.tr-formula :is(munder, mover, munderover) > mo {
+  outline: 200em solid transparent;
+}
+
+.tr-reading .tr-formula-source {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.tr-formula-source--display {
+  display: block;
+  margin: 0 0 12px;
+  padding: 4px 0;
+}
+
+.tr-formula .mathscr {
+  font-feature-settings: 'ss01';
+}
+
+.tr-formula .tml-prime {
+  font-feature-settings: 'ss04';
+}
+
+.tr-formula .tml-sml-pad {
+  padding-left: 0.05em;
+}
+
+.tr-formula .tml-med-pad {
+  padding-left: 0.1em;
+}
+
+.tr-formula .tml-lrg-pad {
+  padding-left: 0.15em;
+}
+
+.tr-formula .chr-sml {
+  transform: translate(0.07em, 0);
+}
+
+.tr-formula .chr-med {
+  transform: translate(0.14em, 0);
+}
+
+.tr-formula .chr-lrg {
+  transform: translate(0.21em, 0);
+}
+
+.tr-formula .tml-hat-1 {
+  transform: scale(1.9, 1);
+}
+
+.tr-formula .tml-hat-2 {
+  transform: scale(3.9, 1);
+}
+
+.tr-formula .tml-hat-3 {
+  transform: scale(5.8, 1.1);
+}
+
+.tr-formula .tml-hat-4 {
+  transform: scale(7.8, 1.1);
+}
+
+.tr-formula .tml-tilde-2 {
+  transform: scale(2, 1.1);
+}
+
+.tr-formula .tml-tilde-3 {
+  transform: scale(3, 1.1);
+}
+
+.tr-formula .tml-tilde-4 {
+  transform: scale(4, 1.1);
+}
+
+/* Chromium does not stretch these lines, so a border stands for the character. */
+.tr-formula .tml-overline {
+  padding: 0.1em 0 0;
+  border-top: 0.065em solid;
+}
+
+.tr-formula .tml-underline {
+  padding: 0 0 0.1em;
+  border-bottom: 0.065em solid;
+}
+
+.tr-formula :is(.tml-overline, .tml-underline) > mo:last-child {
+  display: none;
+}
+
+.tr-formula menclose {
+  position: relative;
+  padding: 0.5ex 0;
+}
+
+.tr-formula .tml-fbox {
+  padding: 3pt;
+  border: 1px solid;
+}
+
+.tr-formula .tml-cancel {
+  display: inline-block;
+  position: absolute;
+  bottom: 0;
+  left: 0.5px;
+  width: 100%;
+  height: 100%;
+  background-color: currentColor;
+}
+
+.tr-formula .upstrike {
+  clip-path: polygon(0.05em 100%, 0 calc(100% - 0.05em), calc(100% - 0.05em) 0, 100% 0.05em);
+}
+
+.tr-formula .downstrike {
+  clip-path: polygon(0 0.05em, 0.05em 0, 100% calc(100% - 0.05em), calc(100% - 0.05em) 100%);
+}
+
+.tr-formula .sout {
+  clip-path: polygon(
+    0 calc(55% + 0.0333em),
+    0 calc(55% - 0.0333em),
+    100% calc(55% - 0.0333em),
+    100% calc(55% + 0.0333em)
+  );
+}
+
+.tr-formula .tml-xcancel {
+  clip-path: polygon(
+    0.05em 0,
+    0 0.05em,
+    calc(50% - 0.05em) 50%,
+    0 calc(100% - 0.05em),
+    0.05em 100%,
+    50% calc(50% + 0.05em),
+    calc(100% - 0.05em) 100%,
+    100% calc(100% - 0.05em),
+    calc(50% + 0.05em) 50%,
+    100% 0.05em,
+    calc(100% - 0.05em) 0,
+    50% calc(50% - 0.05em)
+  );
+}
+
+.tr-formula .tml-right {
+  text-align: -webkit-right;
+}
+
+.tr-formula .tml-left {
+  text-align: -webkit-left;
+}
+
+.tr-formula mtable.tml-jot > mtr > mtd {
+  padding-top: 0.7ex;
+  padding-bottom: 0.7ex;
+}
+
+.tr-formula mtable.tml-small mtd {
+  padding-top: 0.35ex;
+  padding-bottom: 0.35ex;
+}

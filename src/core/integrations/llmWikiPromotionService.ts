@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto'
+import { requireWanted, type StillWanted } from '../stillWanted'
 import type { DiscoveryItem } from '../../shared/discovery'
 import {
   LLM_WIKI_PROMOTION_PROMPT_VERSION,
@@ -10,7 +11,10 @@ import {
 } from '../../shared/llmWikiPromotion'
 
 interface PromotionRepository {
-  getDiscoveryRecord(itemId: string): DiscoveryItem | null
+  /** Throws for a row that a library does not accept. */
+  readRecordForUse(itemId: string): DiscoveryItem | null
+  /** Throws when that changed during a wait. */
+  recheckForUse?(itemId: string): void
   saveLlmWikiPromotionReceipt(receipt: LlmWikiPromotionReceipt): void
   getLatestLlmWikiPromotionReceipt(itemId: string): LlmWikiPromotionReceipt | null
 }
@@ -151,9 +155,13 @@ export class LlmWikiPromotionService {
     this.#receiptIdFactory = options.receiptIdFactory ?? randomUUID
   }
 
-  async preview(itemId: string, ownerId = 'local'): Promise<LlmWikiPromotionPreview> {
+  async preview(
+    itemId: string,
+    ownerId = 'local',
+    stillWanted?: StillWanted
+  ): Promise<LlmWikiPromotionPreview> {
     this.#assertAcceptingOperations()
-    const operation = this.#preparePreview(itemId, ownerId)
+    const operation = this.#preparePreview(itemId, ownerId, stillWanted)
     this.#inFlightOperations.add(operation)
     try {
       return await operation
@@ -162,11 +170,15 @@ export class LlmWikiPromotionService {
     }
   }
 
-  async #preparePreview(itemId: string, ownerId: string): Promise<LlmWikiPromotionPreview> {
+  async #preparePreview(
+    itemId: string,
+    ownerId: string,
+    stillWanted: StillWanted | undefined
+  ): Promise<LlmWikiPromotionPreview> {
     if (this.#preparingItems.has(itemId)) {
       throw new Error('A promotion preview is already being prepared for this paper')
     }
-    const item = this.#repository.getDiscoveryRecord(itemId)
+    const item = this.#repository.readRecordForUse(itemId)
     if (!item) throw new Error(`Unknown discovery item: ${itemId}`)
     canonicalArxivId(item)
     this.#preparingItems.add(itemId)
@@ -176,6 +188,9 @@ export class LlmWikiPromotionService {
     const previewId = this.#previewIdFactory()
     const expiresAt = new Date(this.#now().getTime() + 30 * 60_000).toISOString()
     try {
+      // The disposal of an earlier preview was a wait.
+      requireWanted(stillWanted)
+      this.#repository.recheckForUse?.(itemId)
       const prepared = await this.#adapter.prepare(item, { previewId, expiresAt })
       const sourceHash = hashPromotionSource(item)
       const preview = llmWikiPromotionPreviewSchema.parse({
@@ -232,7 +247,13 @@ export class LlmWikiPromotionService {
       await this.#adapter.dispose(active.prepared)
       throw new Error('Promotion preview is missing, expired, or already used')
     }
-    const item = this.#repository.getDiscoveryRecord(active.prepared.preview.itemId)
+    let item: DiscoveryItem | null
+    try {
+      item = this.#repository.readRecordForUse(active.prepared.preview.itemId)
+    } catch (error) {
+      await this.#adapter.dispose(active.prepared)
+      throw error
+    }
     if (!item || hashPromotionSource(item) !== active.sourceHash) {
       await this.#adapter.dispose(active.prepared)
       throw new Error('The paper changed after preview; create a new promotion preview')
@@ -289,9 +310,14 @@ export class LlmWikiPromotionService {
     }
   }
 
-  async cancel(previewId: string, ownerId = 'local'): Promise<LlmWikiPromotionReceipt> {
+  /** After its window was left, only the prepared files are released. No record is read or kept. */
+  async cancel(
+    previewId: string,
+    ownerId = 'local',
+    stillWanted?: StillWanted
+  ): Promise<LlmWikiPromotionReceipt> {
     this.#assertAcceptingOperations()
-    const operation = this.#cancelPreview(previewId, ownerId)
+    const operation = this.#cancelPreview(previewId, ownerId, stillWanted)
     this.#inFlightOperations.add(operation)
     try {
       return await operation
@@ -300,7 +326,11 @@ export class LlmWikiPromotionService {
     }
   }
 
-  async #cancelPreview(previewId: string, ownerId: string): Promise<LlmWikiPromotionReceipt> {
+  async #cancelPreview(
+    previewId: string,
+    ownerId: string,
+    stillWanted: StillWanted | undefined
+  ): Promise<LlmWikiPromotionReceipt> {
     const active = this.#activePreviews.get(previewId)
     if (!active || active.ownerId !== ownerId) {
       throw new Error('Promotion preview is missing, expired, or already used')
@@ -308,6 +338,7 @@ export class LlmWikiPromotionService {
     this.#activePreviews.delete(previewId)
     clearTimeout(active.expirationTimer)
     await this.#adapter.dispose(active.prepared)
+    requireWanted(stillWanted)
     const receipt = baseReceipt(
       `skipped:${this.#receiptIdFactory()}`,
       active.prepared.preview,
