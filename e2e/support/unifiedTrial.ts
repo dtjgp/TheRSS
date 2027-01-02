@@ -27,7 +27,7 @@ import {
 } from '../../src/core/storage/readerStateStore'
 import type { TrialControl } from '../../src/main/trial/control'
 import { seedOnce } from '../../src/main/trial/seed'
-import { loadedWindow, readyForKeys } from './unifiedApp'
+import { loadedWindow, readyForKeys, giveStartSize } from './unifiedApp'
 
 /** Starts the unified interface with the simulated services of an isolated trial. */
 
@@ -95,6 +95,7 @@ export async function startTrial(trial: PreparedTrial): Promise<OpenTrial> {
     colorScheme: null
   })
   try {
+    await giveStartSize(application)
     const page = await loadedWindow(application)
     // Nothing is done before the simulated services and this very trial are confirmed.
     const id = await application.evaluate(() => (globalThis as MainProcess).therssTrial?.id)

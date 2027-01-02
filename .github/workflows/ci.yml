@@ -42,8 +42,10 @@ jobs:
   # are local-only rituals and can regress unnoticed between manual runs.
   desktop:
     runs-on: macos-latest
-    # The window tests run one after the other and take about 30 minutes on a local Mac.
-    timeout-minutes: 60
+    # The window tests run one after the other. They take about 30 minutes on a local Mac and about
+    # 50 minutes here: the first run made 618 of 630 tests in 60 minutes, and 14 of these minutes were
+    # waits of tests that failed.
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -69,7 +71,8 @@ jobs:
         run: npm run smoke:package
 
       - name: Upload Playwright report
-        if: failure()
+        # Also when the time limit ends the job.
+        if: failure() || cancelled()
         uses: actions/upload-artifact@v7
         with:
           name: playwright-report

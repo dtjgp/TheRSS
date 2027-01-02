@@ -34,9 +34,9 @@ when all checks pass.
 **Decided.** X1 and U3 are not added back. K4 is answered and does not block the change. The upgrade
 check U4 used a sample without research content and synthetic rows, so it does not represent real content.
 
-**CI.** The time limit is now 30 minutes for the `quality` job and 60 minutes for the `desktop` job, and the high
-advisory of `npm audit` is closed. How long the jobs take on the CI machines is not measured; read the times of
-the first run.
+**CI.** The time limit is now 30 minutes for the `quality` job and 75 minutes for the `desktop` job, and the high
+advisory of `npm audit` is closed. In the first run, `desktop` used all of its earlier 60 minutes; with the
+window tests corrected it should need about 50.
 
 **Before the first push of this work.** Personal names, local paths and the names of real projects are removed
 from the files of this work, and three screenshots are deleted. The commit numbers in the rows above come from

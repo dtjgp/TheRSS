@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, realpath, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, realpath, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { cwd, env } from 'node:process'
@@ -37,6 +37,38 @@ export function isolatedEnvironment(
   }
 }
 
+/** The size of the first window, as in `src/main/index.ts`. */
+const START = { width: 1360, height: 880 }
+
+/**
+ * Gives the first window the size of a start, also when the screen is smaller. The screen of a build
+ * server has a width of 1024 points, and a window of that width has the narrow navigation, without
+ * the names of the projects. A size that a test has stored stays.
+ */
+export async function giveStartSize(
+  application: ElectronApplication,
+  userDataDir?: string
+): Promise<void> {
+  if (userDataDir) {
+    const text = await readFile(join(userDataDir, 'window-state.json'), 'utf8').catch(() => null)
+    const stored = text === null ? null : (JSON.parse(text) as { bounds: { width: number } })
+    if (stored && stored.bounds.width < START.width) return
+  }
+  await application.evaluate(({ app, BrowserWindow }, size) => {
+    const enlarge = (window: Electron.BrowserWindow) => {
+      const [width, height] = window.getSize() as [number, number]
+      if (width < size.width || height < size.height) window.setSize(size.width, size.height)
+    }
+    const whenShown = (window: Electron.BrowserWindow) => {
+      if (window.isVisible()) enlarge(window)
+      else window.once('show', () => enlarge(window))
+    }
+    const [window] = BrowserWindow.getAllWindows()
+    if (window) whenShown(window)
+    else app.once('browser-window-created', (_event, created) => whenShown(created))
+  }, START)
+}
+
 /**
  * Starts the built application on a disposable profile. The profile exists before the start, because
  * the unified interface refuses a folder that it did not verify.
@@ -47,12 +79,14 @@ export async function launchDesktop(
   extra: Readonly<Record<string, string>> = {}
 ): Promise<ElectronApplication> {
   await mkdir(userDataDir, { recursive: true, mode: 0o700 })
-  return electron.launch({
+  const application = await electron.launch({
     args: [`--user-data-dir=${userDataDir}`, '.'],
     env: isolatedEnvironment(ui, extra),
     // The page follows the appearance of the application, not a fixed light one.
     colorScheme: null
   })
+  await giveStartSize(application, userDataDir)
+  return application
 }
 
 /**
