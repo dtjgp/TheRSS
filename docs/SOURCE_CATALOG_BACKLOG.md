@@ -1,8 +1,10 @@
 # Source Catalog Backlog
 
-`src/shared/sourceCatalogData.json` holds 105 entries. 22 are deployed: 20 configured
-adapters plus the native arXiv and GitHub clients. The remaining 83 have sat dormant with
-no owner, no priority order, and no decision about whether they will ever ship.
+`src/shared/sourceCatalogData.json` held 105 entries before
+[ADR 0009](decisions/0009-no-rsshub-expansion.md). It holds 32 now: 22 active and 10
+`adapter_required`. This document describes the 105. Of those, 22 were deployed: 20 configured
+adapters plus the native arXiv and GitHub clients. The remaining 83 had sat dormant with
+no owner, no priority order, and no decision about whether they would ever ship.
 
 This document exists to make that backlog decidable. It is a triage input, not a decision
 record; once the calls below are made they belong in `docs/decisions/`.

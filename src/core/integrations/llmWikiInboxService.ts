@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { requireWanted, type StillWanted } from '../stillWanted'
 import type { DiscoveryItem } from '../../shared/discovery'
 import {
   LLM_WIKI_INBOX_RECEIPT_VERSION,
@@ -10,7 +11,10 @@ import {
 import { hashPromotionSource } from './llmWikiPromotionService'
 
 export interface LlmWikiInboxRepository {
-  getDiscoveryRecord(itemId: string): DiscoveryItem | null
+  /** Throws for a row that a library does not accept. */
+  readRecordForUse(itemId: string): DiscoveryItem | null
+  /** Throws when that changed during a wait. */
+  recheckForUse?(itemId: string): void
   saveReceipt(receipt: LlmWikiInboxReceipt): void
   getLatestReceipt(itemId: string): LlmWikiInboxReceipt | null
 }
@@ -116,9 +120,13 @@ export class LlmWikiInboxService {
     this.#receiptIdFactory = options.receiptIdFactory ?? randomUUID
   }
 
-  async preview(itemId: string, ownerId = 'local'): Promise<LlmWikiInboxPreview> {
+  async preview(
+    itemId: string,
+    ownerId = 'local',
+    stillWanted?: StillWanted
+  ): Promise<LlmWikiInboxPreview> {
     this.#assertAcceptingOperations()
-    const operation = this.#preparePreview(itemId, ownerId)
+    const operation = this.#preparePreview(itemId, ownerId, stillWanted)
     this.#inFlightOperations.add(operation)
     try {
       return await operation
@@ -127,11 +135,15 @@ export class LlmWikiInboxService {
     }
   }
 
-  async #preparePreview(itemId: string, ownerId: string): Promise<LlmWikiInboxPreview> {
+  async #preparePreview(
+    itemId: string,
+    ownerId: string,
+    stillWanted: StillWanted | undefined
+  ): Promise<LlmWikiInboxPreview> {
     if (this.#preparingItems.has(itemId)) {
       throw new Error('An Inbox capture preview is already being prepared for this item')
     }
-    const item = this.#repository.getDiscoveryRecord(itemId)
+    const item = this.#repository.readRecordForUse(itemId)
     if (!item) throw new Error(`Unknown discovery item: ${itemId}`)
     assertEligibleInboxItem(item)
     this.#preparingItems.add(itemId)
@@ -142,6 +154,9 @@ export class LlmWikiInboxService {
     const expiresAt = new Date(this.#now().getTime() + 30 * 60_000).toISOString()
     const sourceHash = hashPromotionSource(item)
     try {
+      // The disposal of an earlier preview was a wait.
+      requireWanted(stillWanted)
+      this.#repository.recheckForUse?.(itemId)
       const prepared = await this.#adapter.prepare(item, { previewId, expiresAt, sourceHash })
       const preview = llmWikiInboxPreviewSchema.parse({
         ...prepared.preview,
@@ -199,7 +214,13 @@ export class LlmWikiInboxService {
       await this.#adapter.dispose?.(active.prepared)
       throw new Error('Inbox capture preview is missing, expired, or already used')
     }
-    const item = this.#repository.getDiscoveryRecord(active.prepared.preview.itemId)
+    let item: DiscoveryItem | null
+    try {
+      item = this.#repository.readRecordForUse(active.prepared.preview.itemId)
+    } catch (error) {
+      await this.#adapter.dispose?.(active.prepared)
+      throw error
+    }
     if (!item || hashPromotionSource(item) !== active.sourceHash) {
       await this.#adapter.dispose?.(active.prepared)
       throw new Error('The record changed after preview; create a new Inbox capture preview')
@@ -256,9 +277,14 @@ export class LlmWikiInboxService {
     }
   }
 
-  async cancel(previewId: string, ownerId = 'local'): Promise<LlmWikiInboxReceipt> {
+  /** After its window was left, only the prepared files are released. No record is read or kept. */
+  async cancel(
+    previewId: string,
+    ownerId = 'local',
+    stillWanted?: StillWanted
+  ): Promise<LlmWikiInboxReceipt> {
     this.#assertAcceptingOperations()
-    const operation = this.#cancelPreview(previewId, ownerId)
+    const operation = this.#cancelPreview(previewId, ownerId, stillWanted)
     this.#inFlightOperations.add(operation)
     try {
       return await operation
@@ -267,7 +293,11 @@ export class LlmWikiInboxService {
     }
   }
 
-  async #cancelPreview(previewId: string, ownerId: string): Promise<LlmWikiInboxReceipt> {
+  async #cancelPreview(
+    previewId: string,
+    ownerId: string,
+    stillWanted: StillWanted | undefined
+  ): Promise<LlmWikiInboxReceipt> {
     const active = this.#activePreviews.get(previewId)
     if (!active || active.ownerId !== ownerId) {
       throw new Error('Inbox capture preview is missing, expired, or already used')
@@ -275,6 +305,7 @@ export class LlmWikiInboxService {
     this.#activePreviews.delete(previewId)
     clearTimeout(active.expirationTimer)
     await this.#adapter.dispose?.(active.prepared)
+    requireWanted(stillWanted)
     const receipt = baseInboxReceipt(
       `skipped:${this.#receiptIdFactory()}`,
       active.prepared.preview,

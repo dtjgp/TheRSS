@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
   readWindowState,
+  windowStateInMemory,
   writeWindowState,
   type PersistedWindowState,
   type WindowBounds
@@ -90,5 +91,15 @@ describe('windowState', () => {
       bounds: fallback,
       maximized: false
     })
+  })
+
+  it('keeps a state in memory with the same checks and no file', () => {
+    const store = windowStateInMemory()
+    expect(store.read(fallback, workAreas)).toEqual({ bounds: fallback, maximized: false })
+    const state = { bounds: { x: 1840, y: 40, width: 1180, height: 780 }, maximized: true }
+    store.write(state)
+    expect(store.read(fallback, workAreas)).toEqual(state)
+    // The second display was removed.
+    expect(store.read(fallback, workAreas.slice(0, 1)).bounds).toEqual(fallback)
   })
 })

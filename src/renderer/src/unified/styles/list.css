@@ -1,0 +1,265 @@
+.tr-page-header {
+  flex: none;
+  padding: 18px 24px 0;
+}
+
+.tr-page-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-height: 36px;
+}
+
+.tr-page-header h1 {
+  margin-right: auto;
+  font-size: 22px;
+  font-weight: 400;
+  line-height: 32px;
+}
+
+.tr-page-header p,
+.tr-summary {
+  color: var(--tr-text-3);
+  font-size: 13px;
+}
+
+.tr-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.tr-days {
+  display: flex;
+  gap: 2px;
+  max-width: 100%;
+}
+
+.tr-day {
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 18px;
+  color: var(--tr-text-2);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.tr-day:hover {
+  background: var(--tr-hover);
+}
+
+.tr-day[aria-pressed='true'] {
+  background: var(--tr-sel);
+  color: var(--tr-on-sel);
+  font-weight: 500;
+}
+
+.tr-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 12px 0;
+}
+
+.tr-page-header--plain {
+  padding-bottom: 12px;
+}
+
+.tr-list .tr-scroll {
+  padding-bottom: 28px;
+}
+
+.tr-rows {
+  padding: 0;
+  list-style: none;
+}
+
+.tr-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 16px;
+  padding: 12px 24px;
+  border-top: 1px solid var(--tr-line);
+  cursor: pointer;
+}
+
+.tr-row:hover {
+  background: var(--tr-hover);
+}
+
+.tr-row-title {
+  justify-self: start;
+  padding: 0;
+  font-size: 15px;
+  line-height: 22px;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+
+.tr-row--unread .tr-row-title {
+  font-weight: 500;
+}
+
+.tr-row-reason {
+  color: var(--tr-text-2);
+  font-size: 13px;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+
+.tr-row-meta {
+  margin-top: 2px;
+  color: var(--tr-text-3);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  line-height: 18px;
+}
+
+.tr-row-meta b {
+  color: var(--tr-accent);
+  font-weight: 500;
+}
+
+.tr-row-actions {
+  display: flex;
+  grid-row: 1 / 4;
+  grid-column: 2;
+  align-self: start;
+  margin: -4px -8px 0 0;
+}
+
+/* It only listens to the buttons; they are placed as if it were not there. */
+.tr-marks {
+  display: contents;
+}
+
+/* “Restore” is the only action of a dismissed work, and it stands where the icons are. */
+.tr-row-actions .tr-button {
+  height: 32px;
+  margin: 4px 8px 0 0;
+}
+
+/* The place stays, so that the other buttons do not move. */
+.tr-row-later {
+  opacity: 0;
+}
+
+.tr-row:is(:hover, :focus-within) .tr-row-later {
+  opacity: 1;
+}
+
+.tr-list-end {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 24px;
+  border-top: 1px solid var(--tr-line);
+  color: var(--tr-text-3);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.tr-row:hover .tr-icon-button--star[aria-pressed='true'] {
+  color: var(--tr-star-on-fill);
+}
+
+.tr-row--selected,
+.tr-row--selected:hover {
+  background: var(--tr-sel);
+  color: var(--tr-on-sel);
+}
+
+.tr-row--selected::before {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 3px;
+  background: var(--tr-accent);
+  content: '';
+}
+
+.tr-row--selected :is(.tr-row-reason, .tr-row-meta, .tr-row-meta b) {
+  color: inherit;
+}
+
+/* The list beside the reader. */
+.tr-main--split .tr-list {
+  flex: 0 0 348px;
+  border-right: 1px solid var(--tr-line);
+}
+
+/* A scrolling line clips its content; the extra side space keeps the focus outline whole. */
+.tr-main--split .tr-chips {
+  flex-wrap: nowrap;
+  gap: 6px;
+  margin: 0 -4px;
+  padding-right: 4px;
+  padding-left: 4px;
+  overflow-x: auto;
+}
+
+/* The English words need a second line, and no button is cut at the edge. */
+.tr-main--split .tr-chips:lang(en) {
+  flex-wrap: wrap;
+  overflow-x: visible;
+}
+
+.tr-main--split .tr-chip {
+  padding: 0 9px;
+}
+
+.tr-main--split .tr-chip[aria-pressed='true'] {
+  font-weight: 500;
+}
+
+.tr-main--split .tr-chip .tr-icon,
+.tr-main--split :is(.tr-row-reason, .tr-row-actions) {
+  display: none;
+}
+
+.tr-main--split .tr-row {
+  grid-template-columns: minmax(0, 1fr);
+  padding: 12px 16px 12px 24px;
+}
+
+.tr-main--split .tr-row-title {
+  font-size: 14px;
+  line-height: 20px;
+}
+
+@media (max-width: 860px) {
+  .tr-main--split .tr-list {
+    display: none;
+  }
+}
+
+@media (max-width: 560px) {
+  .tr-page-header {
+    padding-right: 16px;
+    padding-left: 16px;
+  }
+
+  .tr-row {
+    padding-right: 12px;
+    padding-left: 16px;
+  }
+
+  .tr-main--split .tr-row {
+    padding-right: 12px;
+    padding-left: 16px;
+  }
+
+  /* The star, or “restore”. The reader and the context menu have the others. */
+  .tr-row-actions .tr-marks > :not(:first-child) {
+    display: none;
+  }
+
+  .tr-notice {
+    padding-left: 16px;
+  }
+}

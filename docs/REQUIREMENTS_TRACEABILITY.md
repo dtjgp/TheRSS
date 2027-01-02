@@ -2,6 +2,9 @@
 
 This matrix is the completion audit for the founding request. `Planned` is not completion evidence.
 
+The rows record the evidence at the time of each delivery, so they use the page names of that time: Today, Saved,
+Sources, Data Analytics and the Command-F overlay. [PRODUCT.md](../PRODUCT.md) describes where each function is now.
+
 | ID  | Requirement                                               | Planned implementation                                                   | Required evidence                                   | Status                                                     |
 | --- | --------------------------------------------------------- | ------------------------------------------------------------------------ | --------------------------------------------------- | ---------------------------------------------------------- |
 | R1  | Project exists under `Projects/TheRSS`                    | Repository root and governance docs                                      | Filesystem and Git status                           | Verified locally                                           |

@@ -8,10 +8,17 @@ on:
 permissions:
   contents: read
 
+# A new commit of a pull request cancels the run of the commit before it. A push to main has a group
+# of its own, because a shared group also drops the runs that wait. So each commit on main is checked.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   quality:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # `npm run check` runs twice, once for each Node family.
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -35,7 +42,10 @@ jobs:
   # are local-only rituals and can regress unnoticed between manual runs.
   desktop:
     runs-on: macos-latest
-    timeout-minutes: 30
+    # The window tests run one after the other. They take about 30 minutes on a local Mac and about
+    # 50 minutes here: the first run made 618 of 630 tests in 60 minutes, and 14 of these minutes were
+    # waits of tests that failed.
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -44,35 +54,90 @@ jobs:
           cache: npm
       - run: npm ci
 
-      # Build once and reuse it for both gates; `test:e2e` and `package:mac` would
-      # otherwise each trigger their own rebuild.
+      # `test:e2e` would build again.
       - run: npm run build
 
       - name: Electron end-to-end flow
-        run: npx playwright test
-
-      # CI verifies real native controls in disposable profiles. Local release QA
-      # separately requires WindowServer screenshots and visual inspection.
-      - name: Complete AppKit behavior
+        # TEMPORARY, for pull request 121: the third reporter writes the failed tests also as notices.
+        run: npx playwright test --reporter=list,html,./scripts/window-notices.mjs
         env:
-          THERSS_NATIVE_DEFAULT_ONLY: '1'
-          THERSS_NATIVE_SCREENSHOTS: '0'
-        run: node scripts/smoke-native-appkit.mjs && node scripts/smoke-appkit-controls.mjs
+          PLAYWRIGHT_HTML_OPEN: never
 
       - name: Package unsigned macOS build
-        run: npx electron-builder --mac dir
+        # Builds again into an empty folder, so that no file of the window tests is packaged.
+        run: npm run package:mac
+
+      - name: No old interface in the package
+        run: node scripts/check-package.mjs --old-interfaces --default-only
 
       - name: Packaged app smoke
-        env:
-          THERSS_NATIVE_SCREENSHOTS: '0'
         run: npm run smoke:package
 
       - name: Upload Playwright report
-        if: failure()
+        # Also when the time limit ends the job.
+        if: failure() || cancelled()
         uses: actions/upload-artifact@v7
         with:
           name: playwright-report
           path: |
             playwright-report
             test-results
+          retention-days: 14
+
+  # TEMPORARY, for pull request 121, and removed before the merge. These two jobs are no required
+  # checks. This one says early whether the windows have the size that the tests expect.
+  window-size:
+    if: github.head_ref == 'dtjgp/unified-interface-0.7.0'
+    runs-on: macos-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: >-
+          npx playwright test --reporter=list,./scripts/window-notices.mjs
+          e2e/unified-window.spec.ts e2e/unified-library.spec.ts e2e/unified-layout.spec.ts
+
+  # Finds out where a window test stops: the complete window tests as in `desktop`, with the 24-hour
+  # argument of the tests and without it.
+  window-diagnosis:
+    if: github.head_ref == 'dtjgp/unified-interface-0.7.0'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - clock: 24-hour-argument
+            system: ''
+          - clock: system-clock
+            system: '1'
+    name: window-diagnosis (${{ matrix.clock }})
+    runs-on: macos-latest
+    timeout-minutes: 75
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npx playwright test --reporter=list,./scripts/window-notices.mjs
+        env:
+          THERSS_E2E_SYSTEM_CLOCK: ${{ matrix.system }}
+      - name: Upload the records
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: window-diagnosis-${{ matrix.clock }}
+          path: |
+            test-results/compatibility/**/stuck/**
+            test-results/compatibility/unified-m4-flow*/**
           retention-days: 14

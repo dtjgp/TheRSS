@@ -22,3 +22,13 @@ export function validateProviderBaseUrl(value: string): string {
 
   return normalizedValue
 }
+
+/**
+ * Without a user name, a query or a fragment, each of which can hold a secret. The unified
+ * interface neither stores nor shows another address; the old interfaces keep the rule above.
+ */
+export function isPlainAddress(value: string): boolean {
+  if (/[?#]/u.test(value) || !URL.canParse(value)) return false
+  const { username, password } = new URL(value)
+  return username === '' && password === ''
+}

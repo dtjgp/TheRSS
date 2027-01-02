@@ -1,0 +1,366 @@
+/* The page “discover”: the question, the run, the results of one search and the recent searches. */
+.tr-discover {
+  overflow: hidden;
+}
+
+.tr-ask {
+  max-width: 860px;
+  margin-top: 14px;
+  padding: 14px 16px 10px 20px;
+  border: 1px solid var(--tr-border);
+  border-radius: 24px;
+}
+
+.tr-ask:focus-within {
+  border-color: transparent;
+  box-shadow: var(--tr-shadow);
+}
+
+/* The field grows with its text; a long question scrolls and leaves room for the results. */
+.tr-ask-question {
+  display: block;
+  width: 100%;
+  max-height: min(144px, 25vh);
+  padding: 2px;
+  overflow: auto;
+  border: 0;
+  outline: 0;
+  background: none;
+  font-size: 16px;
+  line-height: 24px;
+  overflow-wrap: anywhere;
+  resize: none;
+  field-sizing: content;
+}
+
+/* Sizing by content ignores the number of rows. */
+.tr-ask-question[rows='2'] {
+  min-height: 52px;
+}
+
+.tr-ask-question::placeholder {
+  color: var(--tr-text-3);
+  opacity: 1;
+}
+
+.tr-ask-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.tr-ask-row > .tr-button {
+  margin-left: auto;
+}
+
+.tr-ask-row .tr-button[aria-disabled='true'] {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.tr-ask-row .tr-menu-anchor {
+  min-width: 0;
+}
+
+.tr-ask-row .tr-chip {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.tr-chip-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tr-main--split .tr-ask-row .tr-chip .tr-icon {
+  display: block;
+}
+
+.tr-ask-hints p {
+  margin-top: 8px;
+  color: var(--tr-text-2);
+}
+
+.tr-picker-caption,
+.tr-picker-note {
+  padding: 6px 16px;
+  color: var(--tr-text-3);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.tr-run-progress {
+  height: 3px;
+  overflow: hidden;
+  background: var(--tr-field);
+}
+
+.tr-run-progress span {
+  display: block;
+  height: 100%;
+  background: var(--tr-accent);
+}
+
+.tr-group-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 14px;
+  padding: 18px 24px 6px;
+  color: var(--tr-text-3);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.tr-group-heading:empty {
+  display: none;
+}
+
+.tr-group-heading h2 {
+  color: var(--tr-text-2);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.tr-owner {
+  flex: none;
+  border-bottom: 1px solid var(--tr-line);
+  background: var(--tr-surface);
+}
+
+.tr-owner + .tr-scroll > .tr-notice:first-child,
+.tr-owner + .tr-scroll > section:first-child > .tr-group-heading:empty + .tr-notice {
+  border-top: 0;
+}
+
+/* The question is untrusted and can be long, so only its own part is shortened. */
+.tr-owner-text {
+  display: flex;
+  min-width: 0;
+}
+
+.tr-owner-text span {
+  flex: none;
+}
+
+.tr-owner-text span:nth-child(2) {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The action goes to the next line as a whole and starts where the text starts. */
+.tr-discover .tr-notice > span {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 12px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.tr-discover .tr-notice .tr-link {
+  margin-left: 0;
+}
+
+.tr-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  padding: 6px 24px 12px;
+}
+
+.tr-filter {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  color: var(--tr-text-2);
+  font-size: 13px;
+}
+
+.tr-filter > span {
+  flex: none;
+}
+
+.tr-filter .tr-select-box {
+  min-width: 0;
+}
+
+.tr-filter .tr-select {
+  height: 32px;
+}
+
+.tr-main--split .tr-filters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 12px;
+  padding-right: 16px;
+}
+
+.tr-main--split .tr-filter .tr-select-box {
+  flex: 1;
+}
+
+/*
+ * The English choices do not fit two in a line. Each filter has its own line, the names share one
+ * column, and a long name takes two lines beside its field.
+ */
+.tr-main--split .tr-filters:lang(en) {
+  grid-template-columns: fit-content(76px) minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+}
+
+.tr-main--split .tr-filter:lang(en) {
+  display: contents;
+}
+
+.tr-main--split .tr-filter:lang(en) > span {
+  line-height: 16px;
+}
+
+.tr-more {
+  padding: 12px 24px;
+  border-top: 1px solid var(--tr-line);
+}
+
+.tr-recent {
+  padding: 0;
+  list-style: none;
+}
+
+.tr-recent li + li {
+  border-top: 1px solid var(--tr-line);
+}
+
+.tr-recent button {
+  display: block;
+  width: 100%;
+  padding: 12px 24px;
+  font-size: 15px;
+  line-height: 22px;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+
+/* Its own box, so that no part of a third line shows in the padding. */
+.tr-recent button > span {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.tr-recent button:hover {
+  background: var(--tr-hover);
+}
+
+.tr-recent button:focus-visible {
+  outline-offset: -2px;
+}
+
+.tr-recent button:disabled {
+  opacity: 0.4;
+  pointer-events: none;
+}
+
+.tr-main--split .tr-recent button {
+  padding: 12px 16px 12px 24px;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.tr-search-details {
+  padding: 14px 24px;
+  border-top: 1px solid var(--tr-line);
+}
+
+.tr-search-details h3 {
+  margin: 18px 0 4px;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.tr-search-details dl > div {
+  display: grid;
+  grid-template-columns: 160px minmax(0, 1fr);
+  gap: 2px 16px;
+  max-width: 860px;
+  padding: 3px 0;
+}
+
+.tr-search-details dt {
+  color: var(--tr-text-3);
+}
+
+.tr-search-details dd {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.tr-search-details dd ul {
+  padding: 0;
+  list-style: none;
+}
+
+.tr-search-details small {
+  display: block;
+  color: var(--tr-text-2);
+  font-size: 12px;
+}
+
+.tr-main--split .tr-search-details dl > div {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* In a low window the question scrolls away together with the results. */
+@media (max-height: 560px) {
+  .tr-discover {
+    display: block;
+    overflow: auto;
+  }
+
+  .tr-discover > .tr-scroll {
+    overflow: visible;
+  }
+
+  /* It stays in view when the question scrolls away, and a focused row does not go below it. */
+  .tr-owner {
+    position: sticky;
+    z-index: 1;
+    top: 0;
+  }
+
+  .tr-discover:has(> .tr-owner) {
+    scroll-padding-top: 48px;
+  }
+}
+
+@media (max-width: 560px) {
+  .tr-group-heading,
+  .tr-filters,
+  .tr-more,
+  .tr-recent button,
+  .tr-search-details {
+    padding-right: 16px;
+    padding-left: 16px;
+  }
+
+  .tr-search-details dl > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (forced-colors: active) {
+  .tr-ask:focus-within {
+    border-color: Highlight;
+  }
+
+  .tr-run-progress span {
+    background: Highlight;
+  }
+}

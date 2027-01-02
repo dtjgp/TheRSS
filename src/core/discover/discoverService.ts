@@ -16,6 +16,7 @@ import {
 } from '../../shared/discover'
 import type { ArxivInterest, GitHubInterest, InterestProfile } from '../interests/interestProfile'
 import { classifySourceBatch, sourceRejectionDetail } from '../sources/catalog/sourceBatchStatus'
+import { redactSourceError } from '../security/redactSourceError'
 import { rankDiscoveryItem } from '../ranking/rankDiscoveryItem'
 import { includesWholeTerm } from '../ranking/termMatch'
 import { fetchArxivItems } from '../sources/arxiv/arxivClient'
@@ -29,6 +30,8 @@ import {
 } from '../sources/catalog/configuredSources'
 import type { NormalizedSourceBatch } from '../sources/catalog/sourceNormalizer'
 import { fetchGitHubRadarItems } from '../sources/github/githubClient'
+import { requireWanted, type StillWanted } from '../stillWanted'
+import type { AskedSources } from '../storage/resultTime'
 import type { DiscoverPlannerService } from './discoverPlanner'
 
 interface GitHubFetchOptions {
@@ -39,7 +42,8 @@ interface GitHubFetchOptions {
 
 interface DiscoverRepository {
   findSavedItemIds(itemIds: readonly string[]): readonly string[]
-  saveDiscoverSnapshot(snapshot: DiscoverSnapshot): void
+  /** `asked` says which results are new. The others of a retry keep their time. */
+  saveDiscoverSnapshot(snapshot: DiscoverSnapshot, asked: AskedSources): void
 }
 
 interface DiscoverDependencies {
@@ -69,6 +73,7 @@ interface DiscoverOptions {
   readonly huggingFaceToken?: string
   readonly signal?: AbortSignal
   readonly onProgress?: (progress: DiscoverProgress) => void
+  readonly stillWanted?: StillWanted | undefined
 }
 
 interface SourceJob {
@@ -96,7 +101,10 @@ function profileFromPlan(plan: DiscoverPlan): InterestProfile {
 }
 
 function boundedError(reason: unknown): string {
-  return (reason instanceof Error ? reason.message : 'Unknown source error').slice(0, 500)
+  return redactSourceError(reason instanceof Error ? reason.message : 'Unknown source error').slice(
+    0,
+    500
+  )
 }
 
 function initialOutcome(): DiscoverSourceOutcome {
@@ -502,9 +510,11 @@ export class DiscoverService {
       source: null,
       outcome: null
     })
-    const planning = options.signal
-      ? this.#planner.plan(request, now, options.signal)
-      : this.#planner.plan(request, now)
+    const planning = options.stillWanted
+      ? this.#planner.plan(request, now, options.signal, options.stillWanted)
+      : options.signal
+        ? this.#planner.plan(request, now, options.signal)
+        : this.#planner.plan(request, now)
     const { plan, provenance } = await raceWithAbort(planning, options.signal)
     const jobs = this.#buildJobs(request.sources, plan, now, options)
     const sourceOutcomes = outcomeRecord()
@@ -516,6 +526,7 @@ export class DiscoverService {
       outcome: null
     })
     const rankedSourceItems = await this.#executeJobs(jobs, plan, now, sourceOutcomes, options)
+    requireWanted(options.stillWanted)
     const snapshot = finalizeSnapshot({
       id: this.#createSessionId(),
       intent: request.intent,
@@ -527,7 +538,7 @@ export class DiscoverService {
       candidates: rankedSourceItems.map((ranked) => rankedResult(ranked, false)),
       repository: this.#repository
     })
-    this.#repository.saveDiscoverSnapshot(snapshot)
+    this.#repository.saveDiscoverSnapshot(snapshot, { sources: request.sources })
     return snapshot
   }
 
@@ -563,6 +574,7 @@ export class DiscoverService {
       sourceOutcomes,
       options
     )
+    requireWanted(options.stillWanted)
     const snapshot = finalizeSnapshot({
       id: this.#createSessionId(),
       intent: previous.intent,
@@ -577,7 +589,7 @@ export class DiscoverService {
       ],
       repository: this.#repository
     })
-    this.#repository.saveDiscoverSnapshot(snapshot)
+    this.#repository.saveDiscoverSnapshot(snapshot, { sources, previousId: previous.id })
     return snapshot
   }
 }

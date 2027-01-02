@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { DiscoveryItem, RankedDiscoveryItem } from '../../shared/discovery'
 import { DISCOVER_SOURCE_IDS, type DiscoverSnapshot } from '../../shared/discover'
 import { ResearchRepository } from './researchRepository'
+import { readStatistics } from './statisticsRepository'
 
 function rankedItem(overrides: Partial<DiscoveryItem> = {}): RankedDiscoveryItem {
   return {
@@ -179,8 +180,6 @@ describe('ResearchRepository Discover and Analytics', () => {
     const repository = createRepository()
 
     expect(() => repository.listDashboardItems(0)).toThrow('between 1 and 500')
-    expect(() => repository.getAnalyticsSnapshot(new Date(), 0)).toThrow('between 1 and 90 days')
-    expect(() => repository.getAnalyticsSnapshot(new Date(), 91)).toThrow('between 1 and 90 days')
     expect(() => repository.setTriageState('missing', 'saved')).toThrow('Unknown discovery item')
     repository.close()
   })
@@ -322,7 +321,8 @@ describe('ResearchRepository Discover and Analytics', () => {
   })
 
   it('aggregates daily search result volume and deep-analysis history without inventing old Today runs', () => {
-    const repository = createRepository()
+    const database = new Database(':memory:')
+    const repository = new ResearchRepository(database)
     repository.upsertRankedItems([rankedItem()], '2026-08-15T08:00:00.000Z')
 
     repository.recordSourceRun('arxiv', 'refreshing', '2026-08-15T09:00:00.000Z')
@@ -360,63 +360,19 @@ describe('ResearchRepository Discover and Analytics', () => {
       { inputTokens: null, outputTokens: null }
     )
 
-    expect(repository.getAnalyticsSnapshot(new Date('2026-08-17T12:00:00.000Z'), 3)).toEqual({
-      generatedAt: '2026-08-17T12:00:00.000Z',
-      windowDays: 3,
-      trackingStartedAt: '2026-08-15T09:01:00.000Z',
-      totals: {
-        searchResults: 6,
-        todayResults: 5,
-        discoverResults: 1,
-        deepAnalyses: 2,
-        analyzedPapers: 1
-      },
-      daily: [
-        {
-          date: '2026-08-15',
-          searchResults: 3,
-          todayResults: 3,
-          discoverResults: 0,
-          deepAnalyses: 0
-        },
-        {
-          date: '2026-08-16',
-          searchResults: 3,
-          todayResults: 2,
-          discoverResults: 1,
-          deepAnalyses: 2
-        },
-        {
-          date: '2026-08-17',
-          searchResults: 0,
-          todayResults: 0,
-          discoverResults: 0,
-          deepAnalyses: 0
-        }
-      ],
-      analyzedItems: [
-        {
-          analysisId: 'analysis-2',
-          itemId: 'arxiv:2608.00001',
-          source: 'arxiv',
-          title: 'Structured pruning for edge deployment',
-          url: 'https://arxiv.org/abs/2608.00001',
-          providerName: 'Codex CLI',
-          model: 'codex-cli',
-          createdAt: '2026-08-16T12:00:00.000Z'
-        },
-        {
-          analysisId: 'analysis-1',
-          itemId: 'arxiv:2608.00001',
-          source: 'arxiv',
-          title: 'Structured pruning for edge deployment',
-          url: 'https://arxiv.org/abs/2608.00001',
-          providerName: 'DeepSeek',
-          model: 'deepseek-chat',
-          createdAt: '2026-08-16T11:00:00.000Z'
-        }
-      ]
+    const statistics = readStatistics(database, new Date('2026-08-17T12:00:00.000Z'), 7)
+    expect(statistics).toMatchObject({
+      inRange: { searches: 1, results: 1, analyses: 2 },
+      allTime: { searches: 1, results: 1, analyses: 2, analyzedPapers: 1 },
+      legacyToday: {
+        ...{ inRange: 5, allTime: 5, firstDate: '2026-08-15', lastDate: '2026-08-16' }
+      }
     })
+    const counted = statistics.days.filter((day) => day.legacyToday + day.searches > 0)
+    expect(counted).toEqual([
+      { date: '2026-08-15', searches: 0, results: 0, analyses: 0, legacyToday: 3 },
+      { date: '2026-08-16', searches: 1, results: 1, analyses: 2, legacyToday: 2 }
+    ])
 
     repository.close()
   })

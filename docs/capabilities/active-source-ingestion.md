@@ -27,8 +27,10 @@ matched records plus an independent terminal outcome for every selected source.
 ### Actors and surfaces
 
 - The user explicitly starts every Discover search; application launch makes no implicit request.
-- Electron main owns network/process execution and passes a typed dashboard snapshot through preload.
-- Discover, Saved, Data Analytics, Sources, and read-only MCP consume normalized local records.
+- Electron main owns network/process execution. The page reads the state of the sources, the stored content
+  of one source and the results of a search through separate typed preload methods.
+- 发现, 资料库, 统计, 设置 → 信息源 and the local search consume normalized local records. The read-only MCP server
+  lists only the inbox of earlier versions.
 - arXiv/GitHub perform specialized search; the other deployed sources fetch bounded recent batches
   and require a local deterministic semantic match before entering results.
 
@@ -47,7 +49,7 @@ Each selected Discover source ends independently as:
 
 - Source identity: `arxiv`, `github`, or stable `folo:<number>`.
 - Item kinds: paper, repository, article, model, dataset, or post.
-- Dashboard health and per-source counts are dynamic records keyed by source ID.
+- The state and the result count of each source are dynamic records keyed by source ID.
 - A successful Discover session persists an immutable result snapshot; explicit Saved promotion
   retains item kind, source identity, and analysis compatibility.
 - Cross-source deduplication is deterministic and provenance-safe; analytics continues to count

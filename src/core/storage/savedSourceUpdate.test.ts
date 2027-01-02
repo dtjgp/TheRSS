@@ -1,5 +1,5 @@
 import Database from 'better-sqlite3'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { ResearchRepository } from './researchRepository'
 import type { DiscoverResultItem, DiscoverSnapshot } from '../../shared/discover'
 import { DISCOVER_SOURCE_IDS } from '../../shared/discover'
@@ -25,6 +25,8 @@ const original: DiscoverResultItem = {
   reasons: ['Original match'],
   saved: false
 }
+/** The search asked the source itself. */
+const asked = { sources: ['github' as const] }
 function snapshot(id: string, createdAt: string, item = original): DiscoverSnapshot {
   return {
     id,
@@ -94,7 +96,7 @@ function setup() {
     score: 20,
     reasons: ['New match']
   }
-  repository.saveDiscoverSnapshot(snapshot('new', '2026-09-06T00:00:00.000Z', newer))
+  repository.saveDiscoverSnapshot(snapshot('new', '2026-09-06T00:00:00.000Z', newer), asked)
   return { db, repository, current, artifact, newer }
 }
 
@@ -140,10 +142,20 @@ describe('Saved source snapshot updates', () => {
     expect(repository.getSavedSourceUpdate(original.id)).toBeNull()
     repository.close()
   })
-  it('can update an old historical snapshot saved after the newer snapshot was retrieved', () => {
+  it('has no update from before the save of a historical snapshot, whose time nobody knows', () => {
     const { repository } = setup()
     repository.saveDiscoverResult('old', original.id, '2026-09-07T00:00:00.000Z')
-    expect(repository.getSavedSourceUpdate(original.id)?.sessionId).toBe('new')
+    expect(repository.getSavedSourceUpdate(original.id)).toBeNull()
+    repository.close()
+  })
+  it('has the update of a search after that save', () => {
+    const { repository, newer } = setup()
+    repository.saveDiscoverResult('old', original.id, '2026-09-07T00:00:00.000Z')
+    repository.saveDiscoverSnapshot(snapshot('later', '2026-09-08T00:00:00.000Z', newer), asked)
+    expect(repository.getSavedSourceUpdate(original.id)).toMatchObject({
+      sessionId: 'later',
+      retrievedAt: '2026-09-08T00:00:00.000Z'
+    })
     repository.close()
   })
   it.each(['viewed', 'dismissed'] as const)('never restores a record that is now %s', (state) => {
@@ -172,7 +184,8 @@ describe('Saved source snapshot updates', () => {
       sourceHash: candidate.sourceHash
     }
     repository.saveDiscoverSnapshot(
-      snapshot('newest', '2026-09-07T00:00:00.000Z', { ...newer, summary: 'Newest description' })
+      snapshot('newest', '2026-09-07T00:00:00.000Z', { ...newer, summary: 'Newest description' }),
+      asked
     )
     expect(repository.applySavedSourceUpdate(request)).toBe('conflict')
     expect(repository.getDiscoveryItem(original.id)?.summary).toBe(original.summary)
@@ -182,19 +195,21 @@ describe('Saved source snapshot updates', () => {
   })
   it('rejects old source versions even if fetched later, and ignores other item identities', () => {
     const { repository } = setup()
-    repository.saveDiscoverResult('new', original.id)
+    repository.saveDiscoverResult('new', original.id, '2026-09-07T00:00:00.000Z')
     repository.saveDiscoverSnapshot(
       snapshot('recent-but-stale', '2026-09-08T00:00:00.000Z', {
         ...original,
         summary: 'Stale server response'
-      })
+      }),
+      asked
     )
     repository.saveDiscoverSnapshot(
       snapshot('other-item', '2026-09-09T00:00:00.000Z', {
         ...original,
         id: 'github:owner/other',
         summary: 'Other record'
-      })
+      }),
+      asked
     )
     expect(repository.getSavedSourceUpdate(original.id)).toBeNull()
     expect(repository.getSavedSourceUpdate('missing')).toBeNull()
@@ -212,6 +227,20 @@ describe('Saved source snapshot updates', () => {
         sourceHash: hashAnalysisSource(current)
       })
     ).toBe('unchanged')
+    repository.close()
+  })
+  it('reads the results of the record by their index, not all results', () => {
+    const { db, repository } = setup()
+    const prepare = vi.spyOn(db, 'prepare')
+    expect(repository.getSavedSourceUpdate(original.id)).not.toBeNull()
+    const sql = prepare.mock.calls.map(([text]) => text).find((text) => text.includes('_result r'))!
+    prepare.mockRestore()
+    const plan = db.prepare(`EXPLAIN QUERY PLAN ${sql}`).all('a', 'b', 'c', 'd') as {
+      detail: string
+    }[]
+    const steps = plan.map(({ detail }) => detail)
+    expect(steps.filter((step) => step.startsWith('SCAN r'))).toEqual([])
+    expect(steps).toContainEqual(expect.stringMatching(/^SEARCH r .*session_id=\? AND item_id=\?/u))
     repository.close()
   })
 })

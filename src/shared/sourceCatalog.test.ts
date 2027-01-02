@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import sourceCatalogData from './sourceCatalogData.json'
-import { RETAINED_SOURCE_CATALOG_IDS, SOURCE_CATALOG, SOURCE_CATALOG_STATS } from './sourceCatalog'
+import { RETAINED_SOURCE_CATALOG_IDS, SOURCE_CATALOG } from './sourceCatalog'
 
 const expectedRetainedIds = [
   'official:arxiv',
@@ -31,11 +31,10 @@ describe('SOURCE_CATALOG', () => {
   it('exposes exactly the 22 previously live-verified source identities', () => {
     expect(RETAINED_SOURCE_CATALOG_IDS).toEqual(expectedRetainedIds)
     expect(SOURCE_CATALOG.map((source) => source.id)).toEqual(expectedRetainedIds)
-    expect(SOURCE_CATALOG_STATS).toEqual({
-      total: 22,
-      priorities: { A: 7, B: 15, C: 0 },
-      acquisition: { active: 22, configured: 0, rsshub_candidate: 0, adapter_required: 0 }
-    })
+    expect(SOURCE_CATALOG).toHaveLength(22)
+    const withPriority = (priority: string) =>
+      SOURCE_CATALOG.filter((source) => source.priority === priority).length
+    expect(['A', 'B', 'C'].map(withPriority)).toEqual([7, 15, 0])
     expect(new Set(SOURCE_CATALOG.map((source) => source.id)).size).toBe(22)
     expect(new Set(SOURCE_CATALOG.map((source) => source.name)).size).toBe(22)
     expect(SOURCE_CATALOG.every((source) => source.acquisition === 'active')).toBe(true)

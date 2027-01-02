@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import { createConfirmedWrites } from './confirmedWrites'
 import {
   WindowApplication,
   type ApplicationServices,
@@ -9,21 +10,22 @@ function harness() {
   const context: WindowContext = {
     ownerId: 'window-7',
     isAvailable: () => true,
-    setDirty: vi.fn(),
-    confirmDiscard: vi.fn(async () => true),
-    confirmPromotion: vi.fn(async () => true),
-    contextMenu: vi.fn(async () => ({ action: 'none' as const })),
-    accent: () => null
+    stillWanted: () => true,
+    language: () => 'zh',
+    confirmPromotion: vi.fn(async () => true)
   }
   const services = {
     repository: {
-      getDashboardSnapshot: vi.fn(() => ({ date: 'fixture' })),
-      setTriageState: vi.fn(),
+      getSourceContentSnapshot: vi.fn(),
       getLatestDiscoverSnapshot: vi.fn(() => null),
       getSavedSourceUpdate: vi.fn(() => null),
-      applySavedSourceUpdate: vi.fn(() => 'unchanged'),
       getDiscoveryItem: vi.fn(() => null)
     },
+    library: {
+      applySavedSourceUpdate: vi.fn(() => 'unchanged'),
+      withOldWrite: vi.fn(async (write: () => unknown) => write())
+    },
+    unified: { canWriteWiki: true, confirmedWrites: createConfirmedWrites() },
     discover: { search: vi.fn(), retry: vi.fn() },
     promotion: {
       preview: vi.fn(),
@@ -37,13 +39,14 @@ function harness() {
 }
 
 describe('window-bound application service', () => {
-  it('validates native and compatibility requests at the same boundary', async () => {
+  it('validates a request before it reads or writes anything', async () => {
     const { application, services } = harness()
-    await expect(application.api.setTriageState('', 'saved')).rejects.toThrow()
-    expect(services.repository.setTriageState).not.toHaveBeenCalled()
-    await application.api.setTriageState('paper-1', 'saved')
-    expect(services.repository.setTriageState).toHaveBeenCalledWith('paper-1', 'saved')
     await expect(application.api.getSourceContent('unknown' as 'arxiv')).rejects.toThrow()
+    expect(services.repository.getSourceContentSnapshot).not.toHaveBeenCalled()
+    await expect(application.api.previewLlmWikiPromotion('')).rejects.toThrow()
+    expect(services.library.withOldWrite).not.toHaveBeenCalled()
+    await application.api.getSourceContent('arxiv')
+    expect(services.repository.getSourceContentSnapshot).toHaveBeenCalledExactlyOnceWith('arxiv')
   })
 
   it('validates Saved snapshot update identities and hashes before any mutation', async () => {
@@ -57,7 +60,7 @@ describe('window-bound application service', () => {
         sourceHash: 'b'.repeat(64)
       })
     ).rejects.toThrow()
-    expect(services.repository.applySavedSourceUpdate).not.toHaveBeenCalled()
+    expect(services.library.applySavedSourceUpdate).not.toHaveBeenCalled()
     const request = {
       itemId: 'item-1',
       sessionId: 'new',
@@ -66,21 +69,25 @@ describe('window-bound application service', () => {
     }
     expect(await application.api.applySavedSourceUpdate(request)).toEqual({
       status: 'unchanged',
-      item: null,
-      dashboard: { date: 'fixture' }
+      item: null
     })
-    expect(services.repository.applySavedSourceUpdate).toHaveBeenCalledWith(request)
+    expect(services.library.applySavedSourceUpdate).toHaveBeenCalledWith(request)
   })
 
   it('binds promotions to the calling window and respects final cancellation', async () => {
     const { application, services, context } = harness()
     await application.api.previewLlmWikiPromotion('paper-1')
-    expect(services.promotion.preview).toHaveBeenCalledWith('paper-1', 'window-7')
+    expect(services.promotion.preview).toHaveBeenCalledWith(
+      'paper-1',
+      'window-7',
+      context.stillWanted
+    )
     vi.mocked(context.confirmPromotion).mockResolvedValue(false)
     await application.api.confirmLlmWikiPromotion('a0000000-0000-4000-8000-000000000001')
     expect(services.promotion.cancel).toHaveBeenCalledWith(
       'a0000000-0000-4000-8000-000000000001',
-      'window-7'
+      'window-7',
+      context.stillWanted
     )
     expect(services.promotion.confirm).not.toHaveBeenCalled()
   })
@@ -133,23 +140,11 @@ describe('window-bound application service', () => {
     const work = application.api.previewLlmWikiPromotion('paper-1')
     const drained = vi.fn()
     const shutdown = application.shutdown().then(drained)
-    await expect(application.api.getDashboard()).rejects.toThrow('closed')
+    await expect(application.api.getLatestDiscover()).rejects.toThrow('closed')
     expect(drained).not.toHaveBeenCalled()
     finish()
     await work
     await shutdown
     expect(drained).toHaveBeenCalledOnce()
-  })
-
-  it('tracks the last native keystroke synchronously and preserves canceled drafts', async () => {
-    const { application, context } = harness()
-    application.api.setSettingsDirty(true)
-    expect(context.setDirty).toHaveBeenLastCalledWith(true)
-    vi.mocked(context.confirmDiscard).mockResolvedValue(false)
-    expect(await application.api.confirmDiscardSettings()).toBe(false)
-    expect(context.setDirty).toHaveBeenLastCalledWith(true)
-    vi.mocked(context.confirmDiscard).mockResolvedValue(true)
-    expect(await application.api.confirmDiscardSettings()).toBe(true)
-    expect(context.setDirty).toHaveBeenLastCalledWith(false)
   })
 })

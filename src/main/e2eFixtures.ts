@@ -1,5 +1,9 @@
 import type { DiscoveryItem } from '../shared/discovery'
+import type { DiscoveryFetchers } from '../core/discovery/discoveryService'
 import type { ModelAnalysisResponse } from '../core/models/modelGateway'
+import type { ProviderService } from '../core/models/providerService'
+import type { StillWanted } from '../core/stillWanted'
+import type { LocalAgentRunner } from '../shared/models'
 
 export const e2ePaper: DiscoveryItem = {
   id: 'arxiv:2608.00001',
@@ -57,6 +61,21 @@ export const e2eConfiguredArticle: DiscoveryItem = {
 export function e2eRecentConfiguredArticle(now = new Date()): DiscoveryItem {
   const published = new Date(now.getTime() - 3 * 24 * 60 * 60 * 1000).toISOString()
   return { ...e2eConfiguredArticle, publishedAt: published, updatedAt: published }
+}
+
+/**
+ * One stand-in for each way in which the discovery service reads a source. `failedSource` answers
+ * with an error, for the tests of a failed refresh.
+ */
+export function createE2eDiscoveryFetchers(failedSource?: string) {
+  return {
+    fetchArxivRecent: async () => [e2ePaper],
+    fetchConfiguredSource: async (definition) => {
+      if (definition.id === failedSource) throw new Error('Source request failed with status 503')
+      const items = definition.id === 'folo:302' ? [e2eRecentConfiguredArticle()] : []
+      return { items, rejectedCount: 0 }
+    }
+  } satisfies DiscoveryFetchers
 }
 
 export const e2eDiscoverPaper: DiscoveryItem = {
@@ -144,31 +163,58 @@ export async function e2eAnalysis(): Promise<ModelAnalysisResponse> {
   }
 }
 
-export const e2eLlmWikiDaily = {
-  requestedDate: '2026-11-06',
-  checkedAt: '2026-11-06T11:00:00Z',
-  status: 'completed',
-  edition: {
-    date: '2026-11-06',
-    selected: 2,
-    scanned: 8,
-    papers: [
-      {
-        arxivId: '2611.00001',
-        title: 'Fixture direct pruning paper',
-        priority: 'direct',
-        score: 9,
-        reason: 'Fixture match for structured pruning.',
-        canOpenNote: true
-      },
-      {
-        arxivId: '2611.00002',
-        title: 'Fixture adjacent quantization paper',
-        priority: 'adjacent',
-        score: 6,
-        reason: null,
-        canOpenNote: false
+const E2E_PLAN = JSON.stringify({
+  version: 'discover-plan-v1',
+  intentSummary: 'Fixture semantic search for pruning-aware edge intelligence.',
+  arxiv: {
+    categories: ['cs.LG'],
+    keywords: ['structured pruning', 'semantic communication'],
+    excludeKeywords: []
+  },
+  github: {
+    keywords: ['model compression'],
+    topics: ['model-compression'],
+    languages: ['Python']
+  },
+  rationale: 'Exercise bounded paper and repository expansion in the desktop fixture.'
+})
+
+/**
+ * The search plan of the desktop tests, without a model or a local program. With a service, a
+ * stored key is read first as in a real search, so that a refused key also ends this one.
+ */
+export function createE2ePlanner(
+  delayEnabled: boolean,
+  provider?: Pick<ProviderService, 'getSummary' | 'getExecutionProfile'>
+) {
+  return {
+    getModelProfile: async (stillWanted?: StillWanted) => {
+      if (provider?.getSummary()?.hasCredential) await provider.getExecutionProfile(stillWanted)
+      return {
+        id: 'fixture-provider',
+        name: 'Fixture model',
+        protocol: 'openai-compatible' as const,
+        baseUrl: 'https://fixture.invalid',
+        model: 'fixture-model',
+        hasCredential: false,
+        updatedAt: '2026-08-16T00:00:00.000Z',
+        apiKey: null
       }
-    ]
+    },
+    planWithModel: async () => {
+      await waitForE2eDiscoverStage(delayEnabled)
+      return { content: E2E_PLAN, inputTokens: 20, outputTokens: 50 }
+    },
+    planWithLocalAgent: async (_prompt: string, runner: LocalAgentRunner) => {
+      await waitForE2eDiscoverStage(delayEnabled)
+      return {
+        content: E2E_PLAN,
+        providerId: `local-agent:${runner}`,
+        providerName: runner === 'codex' ? 'Codex CLI' : 'Claude Code',
+        model: runner === 'codex' ? 'codex-cli' : 'claude-code',
+        inputTokens: null,
+        outputTokens: null
+      }
+    }
   }
-} satisfies import('../shared/llmWikiDaily').LlmWikiDailySnapshot
+}

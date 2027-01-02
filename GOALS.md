@@ -1,6 +1,55 @@
 # TheRSS Goals
 
-## Current stage: `v0.5.0` unsigned pre-release (2026-11-27)
+## Current stage: unified interface (approved 2026-12-27)
+
+**Objective.** Have one React interface instead of the two earlier ones, in Chinese by default and in
+English as a setting, without losing a current function or any user data. The user approved the
+[plan](docs/audits/2026-12-27-unified-ui/PLAN_DRAFT.md) on 2026-12-27.
+[ADR 0014](docs/decisions/0014-single-web-interface.md) and
+[ADR 0015](docs/decisions/0015-library-identity-and-merge.md) record the decisions.
+
+**Current state (2027-01-01).** The source of version 0.7.0 has only the unified interface. Its
+installation and the way back to the version before it were checked, and the user accepted it after a trial.
+Milestone 5 is complete, and so is this stage. Nothing of it is pushed, tagged or published.
+
+| Milestone                                     | State                                                                                                                                                                                                                                                                                                                                                                                        |
+| --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| M0-1 Local baseline, including Paper Reader   | Complete: local commit `67113bd`, not pushed                                                                                                                                                                                                                                                                                                                                                 |
+| M0-2 Documents, specification and M1 contract | Complete: approved in review round 3 (`ed6ac4f`)                                                                                                                                                                                                                                                                                                                                             |
+| M1 今日 and reading                           | Complete: review round 3 approved `f2e891e`. The user accepted it on 2026-12-27 ([contract](docs/audits/2026-12-27-unified-ui/M1_CONTRACT.md), [report](docs/audits/2026-12-27-unified-ui/M1_REPORT.md))                                                                                                                                                                                     |
+| M2 发现, 周报 and deeper reading              | Complete: the second full review approved `76be07f`. The user accepted it on 2026-12-28. Merged locally (`550b669`) ([contract](docs/audits/2026-12-27-unified-ui/M2_CONTRACT.md), [report](docs/audits/2026-12-27-unified-ui/M2_REPORT.md))                                                                                                                                                 |
+| M3 资料库                                     | Complete: accepted by the user on 2026-12-30 ([contract](docs/audits/2026-12-27-unified-ui/M3_CONTRACT.md), [report](docs/audits/2026-12-27-unified-ui/M3_REPORT.md))                                                                                                                                                                                                                        |
+| M4 设置, 统计, 主题, 关闭提醒, 图标和测试包   | Complete: accepted by the user on 2026-12-31 ([contract](docs/audits/2026-12-27-unified-ui/M4_CONTRACT.md), [report](docs/audits/2026-12-27-unified-ui/M4_REPORT.md))                                                                                                                                                                                                                        |
+| M5-0 界面语言                                 | Complete in the code: 中文 and English, and analyses in the language of the interface. Each part was reviewed ([contract](docs/audits/2026-12-27-unified-ui/M5_CONTRACT.md), [report](docs/audits/2026-12-27-unified-ui/M5_REPORT.md))                                                                                                                                                       |
+| M5-1 切换默认界面                             | Complete: version 0.6.0 replaced the installed application, and the way back was checked. The user accepted it on 2027-01-01, and asked for the check of the way back before the removal. What was not tested is in the [report](docs/audits/2026-12-27-unified-ui/M5_REPORT.md)                                                                                                             |
+| M5-2 删除旧界面                               | Complete: accepted by the user on 2027-01-01. This includes the removal, three reviews of the result, the complete checks, the data check with 0.6.0, both packages, the checks in visible windows, the installation and the way back. What was not tested is in the [report](docs/audits/2026-12-27-unified-ui/M5_REPORT.md) ([contract](docs/audits/2026-12-27-unified-ui/M5_CONTRACT.md)) |
+
+**Verifier.** Each code step passes `npm run check`; page changes also pass `npm run test:e2e`.
+The list of the earlier interfaces (`scripts/old-interfaces.mjs`) finds nothing in the source or in the packages.
+The user accepts each milestone.
+
+**Next.** The user decided on 2027-01-01 to publish this work as one commit in a pull request, and to merge it
+when all checks pass.
+
+**Decided.** X1 and U3 are not added back. K4 is answered and does not block the change. The upgrade
+check U4 used a sample without research content and synthetic rows, so it does not represent real content.
+
+**CI.** The time limit is now 30 minutes for the `quality` job and 75 minutes for the `desktop` job, and the high
+advisory of `npm audit` is closed. In the first run, `desktop` used all of its earlier 60 minutes; with the
+window tests corrected it should need about 50.
+
+**Before the first push of this work.** Personal names, local paths and the names of real projects are removed
+from the files of this work, and three screenshots are deleted. The commit numbers in the rows above come from
+the local history before the merge; the public repository does not have these commits.
+
+**Stop condition (reached on 2027-01-01).** M5-2 is complete: the unified interface is the only interface, the
+user has accepted the trial, stored records are intact and the full checks pass. Pushing, publishing, writing to the real
+vault and replacing the installed application each need separate authorization.
+
+The sections below are records of completed stages. They name interfaces, commands and files of their time;
+version 0.7.0 does not contain the AppKit interface, the earlier web interface or their checks.
+
+## Previous stage: `v0.5.0` unsigned pre-release (2026-11-27)
 
 Since the 2026-11-12 consolidated baseline (`692f9e4`), the following work has shipped:
 
@@ -8,12 +57,12 @@ Since the 2026-11-12 consolidated baseline (`692f9e4`), the following work has s
 - **PR #103 (`42b19c9`) & PR #105 (`2d1b89d`)**: Updated Electron to `45.3.0`, 10 dev-dependency patches, and 3 production minor/patch dependencies (`better-sqlite3`, `fast-xml-parser`, `lucide-react`).
 - **PR #106 (`8cba8e4`, Wave 2)**: Delivered multi-constraint Discover ranking (`semantic-discover-v3`), native AppKit I3 time-range/newest-sort controls, and opt-in live `semantic-discover-v3` evaluation (6/6 live runs passed with zero arXiv 429s; [Wave 2 QA](docs/audits/2026-11-20-retrieval-quality-and-time-sort/QA_FINAL.md)).
 - **PR #107 (`29ad069`, Wave 3)**: Delivered I5 list-level `llm-wiki` badges & filters (`Discover` & `Saved` via single bounded batch read), P1-6 native **Knowledge Base** Settings pane (vault folder picker, `env > custom > default` resolution, unified ancestor-symlink-safe root policy, read-only diagnostics with remediation hints), hotspot splits (`researchRepository.test.ts`, `researchRepository.ts`, `llmWikiVaultSupport.ts`), and native window-split reconciliation hardening ([Wave 3 contract](docs/audits/2026-11-21-wave3-wiki-badges-vault-settings/CHANGE_CONTRACT.md), [Wave 3 QA](docs/audits/2026-11-21-wave3-wiki-badges-vault-settings/QA_FINAL.md)).
-- **PR #108 (`6fa4d25`, Wave 4A)**: Split `native/appkit/node.mm` (1,219L → `nodeInternal.h` 58L, `nodeControls.mm` 182L, `node.mm` 427L, `nodeLayout.mm` 285L, `nodeInteraction.mm` 304L) and `src/renderer/src/App.tsx` (746L → `App.tsx` 488L, `useSidebarResize.ts` 175L, `SavedSignalsView.tsx` 183L), and hardened native window recreation (`readNativePreferences` lazy/bounded legacy migration skipping unnecessary renderer `executeJavaScript` when `native-ui.json` exists, plus concurrent `activate` window-creation guard; [Wave 4A contract](docs/audits/2026-11-26-wave4a-structural-health/CHANGE_CONTRACT.md)).
+- **PR #108 (`6fa4d25`, Wave 4A)**: Split `native/appkit/node.mm` (1,219L → `nodeInternal.h` 58L, `nodeControls.mm` 182L, `node.mm` 427L, `nodeLayout.mm` 285L, `nodeInteraction.mm` 304L) and `src/renderer/src/App.tsx` (746L → `App.tsx` 488L, `useSidebarResize.ts` 175L, `SavedSignalsView.tsx` 183L), and hardened native window recreation (`readNativePreferences` lazy/bounded legacy migration skipping unnecessary renderer `executeJavaScript` when the saved file of the native preferences exists, plus concurrent `activate` window-creation guard; [Wave 4A contract](docs/audits/2026-11-26-wave4a-structural-health/CHANGE_CONTRACT.md)).
 - **PR #109 (`eada433`, Wave 4B & Wave 4C)**: Delivered Daily Papers versioned JSON v1 export ingestion (`ArXiv_Daily_<date>.json` strict Zod priority read with fail-closed validation and smooth Markdown fallback) and `P1-3` confirmation-gated non-paper `llm-wiki` Inbox capture (`LlmWikiInboxService`, `LlmWikiInboxAdapter` with fail-closed `Automation_Runtime_Scopes.json` verification for `therss-inbox-capture`, additive `llm_wiki_inbox_receipt` SQLite table, IPC/preload wiring, and Native AppKit reader + modal confirmation flow; [Wave 4B/4C contract](docs/audits/2026-11-27-wave4b-4c-daily-and-inbox/CHANGE_CONTRACT.md)).
 - **PR #110 (`57ce558`, `v0.5.0` pre-release — published)**: Published [`v0.5.0`](https://github.com/dtjgp/TheRSS/releases/tag/v0.5.0) on `2026-11-27T12:41:47Z` pointing to `57ce5585775d271e8d16415c6ca30aace15e71b2` (`main` CI run `45999366729` double-green, downloaded assets verified with `shasum -a 256 -c SHA256SUMS.txt`, [0.5.0 report](docs/audits/2026-11-27-v0.5.0-prerelease/REPORT.md)), and updated local `~/Applications/TheRSS Dev.app` to `0.5.0` via `npm run update:local`.
 - **Post-`v0.5.0` CI & governance closeout (current PR)**: Eliminated GitHub macOS VM sidebar-animation frame-starvation flake in `scripts/smoke-native-appkit.mjs`, cleared `hono`/`@hono/node-server` moderate lockfile advisories, added `better-sqlite3@13.2.0` to `allowScripts`, and completed post-publication `v0.5.0` report closeout.
 
-Next, in order:
+Open items carried over from this stage:
 
 1. **Optional human acceptance**: Physical-keyboard/VoiceOver walk-through and choosing a real arXiv paper for `P0-1` full-text promotion whenever desired.
 2. **Deferred (explicitly held)**: Paid Apple Developer signing/notarization & signed auto-updater, Zotero integration, closed-app background refresh, cloud sync, and dormant RSS catalog entries.
@@ -54,7 +103,7 @@ On 2026-10-29 the user selected item P0-2. The native reader now rechecks llm-wi
 confirmed promotion write ends ([change contract](docs/audits/2026-10-29-llm-wiki-post-promotion-refresh/CHANGE_CONTRACT.md)).
 It is verified with fixtures only; a real promotion (P0-1) has not run.
 
-## Current stage: v0.4.0 unsigned pre-release (published)
+## Previous stage: v0.4.0 unsigned pre-release (published)
 
 On 2026-10-27 the user chose to publish `v0.4.0` after PRs #67, #68 and #70 merged, and to
 review the release notes before publication. #67 (`70cb68f`), #70 (`2797042`, Vitest and

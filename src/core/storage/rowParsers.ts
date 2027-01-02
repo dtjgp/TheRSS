@@ -8,7 +8,12 @@
  * either one; importing it back from the facade would create a cycle.
  */
 export function parseStringList(value: string): string[] {
-  const parsed: unknown = JSON.parse(value)
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(value)
+  } catch {
+    // Without the cause, which has a part of the stored text.
+  }
   if (!Array.isArray(parsed) || !parsed.every((item) => typeof item === 'string')) {
     throw new Error('The local index contains an invalid string list')
   }

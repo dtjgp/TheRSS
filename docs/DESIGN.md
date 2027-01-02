@@ -2,7 +2,10 @@
 
 ## Status
 
-Accepted for initial implementation on 2026-08-15. The macOS working presentation was replaced by the complete AppKit route on 2026-09-06; see [ADR 0011](decisions/0011-complete-appkit-interface.md).
+Accepted for initial implementation on 2026-08-15. This document describes version 0.7.0, which has one
+interface. [ADR 0014](decisions/0014-single-web-interface.md) owns the decision, the
+[unified interface specification](UNIFIED_UI_SPEC.md) owns the visual and interaction values, and
+[ADR 0015](decisions/0015-library-identity-and-merge.md) owns the library data rules.
 
 ## Context
 
@@ -21,12 +24,12 @@ while leaving durable literature/knowledge ownership to specialized tools.
 - Normalize all selected sources into one explainable Discover session with independent outcomes.
 - Preserve triage state and analysis provenance locally.
 - Allow user-configured model analysis and one shared agent interface.
-- Present saved papers and repositories in one durable Saved view.
+- Keep saved, to-read, analyzed and dismissed items, notes and projects from all sources in one library.
 - Allow direct, user-initiated analysis through a locally authenticated Codex or Claude CLI.
 - Execute natural-language research intents through a configured model or bounded local agent, then
   run the validated plan through TheRSS source adapters without model-controlled browsing.
-- Show local Discover result volume, preserved historical Today volume, and the persisted
-  deep-analysis ledger without introducing telemetry.
+- Show local Discover result volume, the historical volume of the earlier Today page, and
+  stored analyses without introducing telemetry.
 - Expose only the 22 sources that passed the dated retrieval gate, with explicit priority, full
   research-area labels, provenance, and separately timestamped current health.
 - Make personal development updates fast without requiring paid Apple signing.
@@ -37,15 +40,15 @@ See `PRODUCT.md`. In particular: no general news reader, cloud account system, a
 
 ## Chosen stack
 
-| Layer           | Choice                                 | Rationale                                                                                |
-| --------------- | -------------------------------------- | ---------------------------------------------------------------------------------------- |
-| Desktop         | Electron                               | Mature local Node integration, packaging, MCP process support, and rapid renderer reload |
-| UI              | AppKit + typed main-process presenters | Native controls/layout on macOS26+; explicit React/Vite compatibility route              |
-| Storage         | SQLite                                 | Local durability, transactions, explainable queries, no server                           |
-| Validation      | Zod                                    | Runtime validation at external and IPC boundaries                                        |
-| Tests           | Vitest + Testing Library + Playwright  | Unit, integration, renderer, and critical desktop flow coverage                          |
-| Agent interface | MCP over stdio                         | One tool contract consumable by Codex and Claude Code                                    |
-| Packaging       | Electron Builder/compatible packaging  | Local `.app` builds now; signed updater path later                                       |
+| Layer           | Choice                                | Rationale                                                                                |
+| --------------- | ------------------------------------- | ---------------------------------------------------------------------------------------- |
+| Desktop         | Electron                              | Mature local Node integration, packaging, MCP process support, and rapid renderer reload |
+| UI              | React unified interface (ADR 0014)    | One set of components, two languages, and no second interface                            |
+| Storage         | SQLite                                | Local durability, transactions, explainable queries, no server                           |
+| Validation      | Zod                                   | Runtime validation at external and IPC boundaries                                        |
+| Tests           | Vitest + Testing Library + Playwright | Unit, integration, renderer, and critical desktop flow coverage                          |
+| Agent interface | MCP over stdio                        | One tool contract consumable by Codex and Claude Code                                    |
+| Packaging       | Electron Builder/compatible packaging | Local `.app` builds now; signed updater path later                                       |
 
 ## Alternatives considered
 
@@ -64,11 +67,10 @@ Simpler distribution but weaker local process, secret storage, MCP, filesystem, 
 ## System decomposition
 
 ```text
-AppKit controls → bounded native events → typed main presenters
-                                              |
-Compatibility renderer → typed preload IPC ----+
-                                              |
-                            Validated window application API
+Unified React renderer (one window) → typed preload IPC -------+
+System menu, folder pickers, confirmations → Electron main ----+
+                                                               |
+                            Validated window application API --+
                                               |
                             Electron main/application services
        |
@@ -88,6 +90,67 @@ Compatibility renderer → typed preload IPC ----+
        +-- MCP server / agent request queue
 ```
 
+### Interface layer
+
+- Application services, SQLite repositories, source adapters and vault services do not depend on the
+  interface.
+- Electron main always opens `unified.html`. No variable, argument or preference file selects another page.
+- The preload offers a fixed list of members, and a test compares it with the real one.
+- The renderer has one copy module for each language.
+- Untrusted text is rendered as declarative elements. Source scripts never execute.
+- Secrets follow the one-way submission boundary in ADR 0014 and are never read back.
+- `native/fsat/` is the only native module of the project. It reads report files safely and is not part of
+  the interface.
+
+### Start of the application
+
+`src/main/defaultStart.ts` decides before the database is open ([M5 contract](audits/2026-12-27-unified-ui/M5_CONTRACT.md),
+section 7):
+
+- The first rule that fits decides, and an incomplete start never tries the next rule. The test package, a
+  desktop test and the isolated trial each need their complete marks.
+- The default package uses only its own data folder. The folder, the database and the files beside it must
+  belong to the user and must not be links.
+- A start from the source without marks shows only a notice page. It opens no database and writes nothing.
+- There is one lock for each data folder. A second start shows the window of the first. The read-only MCP process is not affected.
+- A failed start explains itself in Chinese and English. It promises unchanged data only before the database
+  is open.
+
+### Settings, closing and the test package of the unified interface
+
+- **Preferences.** `unified-ui.json` in the data folder has the theme, the language, the zoom and the default runner. It is written completely to a new file, which then replaces the old
+  one, with the mode 0600. A damaged file gives the default values. Business data stays in SQLite.
+- **Handlers.** Settings, statistics and the model service have typed channels under `therss.unified`. Replies have
+  fixed codes and field names, never the text of an error. Each handler checks the sender again.
+- **Refresh of one source.** Electron main accepts it only together with an available library. The check of
+  kept items and the write are in one transaction of the library. A kept item is saved, was saved before it
+  was dismissed, or has an analysis (`src/core/storage/keptItems.ts`); its complete row stays unchanged. For
+  each version that it writes, the same transaction stores the time of the refresh and the hash of the
+  content (`library_item.obtained_at`, `obtained_hash`). The score of a refreshed item does not use the interest
+  profile of earlier versions. GitHub has no refresh of its own.
+- **When a result was obtained.** A search stores the time at which it asked each source in
+  `discover_session.provenance_json` (`obtainedAt`). A retry keeps the earlier time of a source that it does
+  not ask. A session of an earlier version has no such time, and nobody estimates it. An earlier version of the
+  application ignores the field.
+- **Update of a saved item.** One function (`findUpdate` in `src/core/storage/savedSourceUpdateStore.ts`)
+  serves the offer and the confirmation. The result must be later than the exact time of
+  the saved content, its `last_seen_at`, and every search result with the same content. A record that could
+  change the answer but cannot be read stops the update. The rules are in section 9.5 of the
+  [M3 contract](audits/2026-12-27-unified-ui/M3_CONTRACT.md).
+- **Leaving.** Closing a window and quitting share one decision. The page answers with three true or false
+  values. The question and the check together take at most two seconds; a page that does not answer cannot
+  keep the window open. After the decision, normal work has at most 20 seconds to end. A confirmed write to
+  the wiki has no limit, and the database closes only after its final receipt. An operation of a closed
+  window asks `stillWanted()` before its transaction and then writes nothing.
+- **System texts.** The menus and the dialogs of the system use one set of `SystemTexts` for each language and
+  follow the saved language.
+- **Test package.** `TheRSS Test.app` has its own identity
+  (`dev.dtjgp.therss.unified-test`), data folder and keychain entry. Three signs show a test package: the bundle
+  identifier, the name in the package and the mark `therssPackage`. When one of them is present, all of them, the
+  environment and the folders must agree, or the application ends before it reads or writes any business
+  data. It takes the lock for a single instance before it creates the database. It starts empty and cannot
+  write to the wiki. The default package has none of the signs.
+
 ## Source strategy
 
 ### arXiv
@@ -96,10 +159,10 @@ Compatibility renderer → typed preload IPC ----+
 - Build queries from explicit category and keyword settings.
 - Discover sends transient plan categories and keywords to arXiv. The Sources desk uses a separate
   bounded `submittedDate` day-range query, with three-second request spacing and fallback to an
-  earlier UTC submission day. This sample does not establish announcement coverage. Daily Papers
-  reads the existing llm-wiki announcement scan as a separate local source.
+  earlier UTC submission day. This sample does not establish announcement coverage. 今日 reads the daily
+  reports of the selected folder as a separate local source.
 - Sort by submitted or updated date descending.
-- The initial client sends one bounded combined query on the first eligible app open per local day or on explicit manual refresh; cross-request caching/cooldown remains required before background refresh.
+- The initial client sends one bounded query on an explicit search or refresh, never at launch; cross-request caching/cooldown remains required before background refresh.
 - Retain arXiv ID/version, title, authors, abstract, categories, published/updated timestamps, and abstract URL. DOI/journal reference and PDF URL enrichment are deferred.
 - Never claim the abstract verifies full-paper methods or results.
 
@@ -122,15 +185,15 @@ Official references:
 
 ### Built-in source catalog
 
-The raw source catalog is immutable, versioned application metadata under `src/shared`. It retains 105 historical candidates for recoverability, but an immutable 22-ID allowlist is the only catalog exported to the current product. Because catalog membership is not mutable operational state, it does not require a SQLite table or mutation IPC.
+The raw source catalog is immutable, versioned application metadata under `src/shared`. It holds 32 entries: 22 active ones and 10 that need an adapter. An immutable 22-ID allowlist is the only catalog exported to the current product. Because catalog membership is not mutable operational state, it does not require a SQLite table or mutation IPC.
 
 Every entry has a unique stable ID, priority, research axes, role, official URL, provenance, relevance reason, and one acquisition state:
 
 - `active`: an executable TheRSS Today adapter exists; the exposed allowlist contains 22 sources;
-- `rsshub_candidate`: a retained low-friction catalog candidate whose concrete route still requires verification and adapter work;
+- `rsshub_candidate`: no entry has this state now; [ADR 0009](decisions/0009-no-rsshub-expansion.md) removed the 72 entries that had it;
 - `adapter_required`: an official source that requires a new dedicated integration.
 
-The Sources renderer and Discover selector use only the same 22 retained sources, but neither can
+The page 设置 → 信息源 and the source picker of 发现 use only the same 22 retained sources, but neither can
 start arbitrary network requests. Deferred records have no Pending surface and are not accepted by
 Discover or source-only refresh. Source detail exposes bounded adapter errors rather than
 presenting failed refreshes as empty content. Arbitrary user-entered feeds remain out of scope.
@@ -184,24 +247,27 @@ unrelated feed entry into a Discover result. The orchestrator deduplicates and r
 metadata, limits concurrency and the total result snapshot, and records `healthy`, `no_results`, or
 `failed` per selected source while leaving unselected sources `not_searched`. The session status is
 `completed`, `partial`, `no_results`, or `failed`. The renderer can filter the persisted snapshot by
-record kind without rerunning the model or adapters. A saved result is promoted into the common
-Saved shelf; no implicit daily inbox write occurs.
+record kind without rerunning the model or adapters. Saving a result adds it to the library; no
+implicit daily inbox write occurs.
 
 The renderer keeps the 22-source selector collapsed by default and reports the exact selected
 count. While a bounded run is pending it shows an indeterminate phase rather than a fabricated
 percentage. Ranked records are the first post-search content; the validated plan, provenance, and
 per-source outcomes remain available in a collapsed details inspector.
 
-## Data Analytics contract
+## Statistics contract
 
-Data Analytics is a read-only local operational surface. It aggregates the most recent seven local
-calendar days while retaining lifetime summary counts and the latest 50 deep-analysis records.
-Historical Today refresh volume remains separate from current Discover volume so removal of the
-Today surface does not rewrite or fabricate past activity.
+统计 is a read-only local page. `src/core/storage/statisticsRepository.ts` reads all numbers from one state of the
+database for 7, 30 or 90 local calendar days: searches, returned records and stored analyses. The counts of the
+Today page of earlier versions are labeled as historical data and never added to them. That page is not 今日,
+which shows daily report editions.
 
-Search volume means returned result records, not unique newly discovered papers or repositories. Repeating a refresh may therefore count the same source record again. `SourceSearchEvent` appends only terminal Today source outcomes from this version onward; the previous `SourceRun` table retains only the latest state, so the app must not infer or backfill older Today history. Persisted Discover sessions remain directly countable. Deep-analysis totals and item history derive only from `AnalysisArtifact` joined to the corresponding `DiscoveryItem`, retaining source, title, provider/runner, model, and timestamp.
+Returned records are not unique papers: a repeated search counts the same source record again. Stored Discover
+sessions are countable directly. Analysis counts derive only from `AnalysisArtifact`. Older history that was not
+stored is never inferred.
 
-The renderer receives one typed aggregate through preload IPC. It has no direct SQLite access, analytics SDK, remote telemetry endpoint, or secret-bearing fields.
+The renderer receives one typed aggregate through preload IPC. It has no direct SQLite access, analytics SDK,
+remote telemetry endpoint, or secret-bearing fields.
 
 ## Data model
 
@@ -215,6 +281,8 @@ Initial persisted entities:
 - `AnalysisArtifact`
 - `DiscoverSession`, `DiscoverSourceRun`, and `DiscoverResult`
 - `DiscoverPersonalizationSettings` (one optional local Personal Prompt)
+
+`InterestProfile` and `SourceSearchEvent` hold data of earlier versions. Nothing writes them any more.
 
 Stable item IDs are derived from source identity. Every model analysis stores a SHA-256 hash of the exact discovery fields included in its prompt; automatic stale-analysis labeling is deferred.
 
@@ -244,28 +312,29 @@ Initial protocols:
 
 Provider metadata and encrypted credential ciphertext are stored in SQLite; plaintext encryption/decryption occurs only in Electron main through the OS-backed secret service. Analysis artifacts store provider profile ID/name, model, prompt version, source-snapshot hash, content, timestamp, and token usage internally. Stale state and request status are deferred.
 
-Settings exposes a bounded explicit connection test for the current unsaved provider draft. The
-draft is validated through the same HTTPS/loopback rules as persistence, remains in Electron main
-for the request, and is never saved implicitly. The result contract distinguishes success,
-authentication rejection, DNS failure, missing model/route, timeout, protocol mismatch, and other
-network failure without returning the key or untrusted response body. Saved ciphertext can be
-replaced by saving a new key or cleared through a separate explicit action.
+The page saves, tests and clears the model service through `unified.saveProvider`, `testProvider` and
+`clearProviderKey`. `testProvider` takes no input and tests what is stored. Its result distinguishes success,
+authentication rejection, DNS failure, missing model or route, timeout, protocol mismatch and other network
+failures without the key or the untrusted body of the response. The replies have fixed codes and field names
+only. A failure before the database write is `not-saved`; a later one is `unknown`, and the page then reads the
+stored service again. A stored key is replaced by saving a new one, or cleared by a separate action.
 
 Analysis prompt selection follows normalized item kind. `paper` records use the versioned
-`llm-wiki-paper-l1-v1` contract and render their result directly after the discovery summary; every
-other kind retains `discovery-analysis-v1`. The paper contract is a packaged adaptation of the live
+`llm-wiki-paper-l1-v3` contract in Chinese or `llm-wiki-paper-l1-v3-en` in English; every other kind
+uses `discovery-analysis-v2` or `discovery-analysis-v2-en`. The language is the saved one at
+the moment when Electron main receives the request. The paper contract is a packaged adaptation of the live
 llm-wiki `Paper_Note_L1` structure, not runtime vault access. Because the input remains discovery
 metadata, the output must state `abstract-only / provisional`, retain `[TBD]` for unavailable facts,
 and must not be described as a verified full-paper L1 deep read. Analysis remains user initiated.
-Discover paper cards expose the same contract directly; an unsaved result is materialized as
-`viewed` for stable artifact ownership without changing its Saved star.
+A search result that is not saved can be analyzed as well; it is stored as `viewed`, so that the artifact
+has an owner, without changing its star.
 
 ## Confirmation-gated llm-wiki promotion
 
 The paper-specific Analyze action above remains abstract-bounded and SQLite-owned. An eligible
 `source === "arxiv" && kind === "paper"` record may separately enter `llm-wiki-promotion-v2` (stored
 `v1` receipts remain valid) from
-Discover or Saved. Discover supplies a bounded session ID so Electron main can materialize the
+the reading pane. A search result supplies a bounded session ID so Electron main can materialize the
 persisted source record before promotion; the renderer never supplies paper metadata or a vault
 path.
 
@@ -313,10 +382,9 @@ Discover sessions persist the exact validated plan, runner/provider/model, promp
 
 ## Failure and recovery
 
-- Each configured source refresh records `refreshing`, `healthy`, explicit `no_results`, or `failed`; mixed source outcomes therefore remain distinguishable.
-- Each terminal Today source run also appends a bounded result-count event for local analytics; interrupted `refreshing` states never become analytics events.
-- A failed refresh retains the last verified inbox and surfaces diagnostics.
-- An interrupted `refreshing` record is not counted as the day's completed attempt, so the next app open retries it.
+- The refresh of a source records `healthy`, `no_results`, `partial` or `failed`, so the outcomes remain
+  distinguishable. A failed refresh keeps the last verified content and states the reason.
+- Nothing is refreshed or searched at launch.
 - Database migrations are transactional and backed up before packaged-app upgrades.
 - Model/agent failure does not block deterministic discovery.
 
@@ -332,15 +400,19 @@ Electron requires a signed macOS application for automatic updates: <https://www
 
 - Unit: query construction, parsing, normalization, scoring, state transitions, URL/security validation.
 - Integration: SQLite migrations/repositories, analytics aggregation, refresh orchestration with fixture HTTP, provider adapters with mock servers, MCP tool contract.
-- UI: accessible filtering, match explanations, triage, settings validation, Data Analytics tables/history, failure states.
-- E2E: open directly to Discover -> expand and verify the 22-source selector -> execute deterministic
-  arXiv/GitHub/configured-source fixtures -> filter and save a configured-source result -> verify
-  result-first ordering and the collapsed search-details inspector -> preview/cancel/confirm the
-  fixture-only llm-wiki paper promotion -> verify Saved triage -> inspect Sources and separated
-  Discover/legacy-Today analytics.
+- UI: accessible filtering, match explanations, marks and undo, settings validation, statistics, both languages, failure states.
+- E2E: the Playwright suites start the application with synthetic reports, deterministic adapters and
+  disposable data. They cover reading, search with the plan and source outcomes, the library, notes, analysis,
+  the preview, cancellation and confirmation of a wiki write with a fixture, settings, statistics, both
+  languages, closing and the start.
+- Absence of the earlier interfaces: `scripts/old-interfaces.mjs` checks the source in `npm run check`, and
+  `check-package.mjs --old-interfaces` checks a package.
 - Opt-in smoke: bounded live requests for the retained active sources. Live smoke is never part of deterministic CI.
 
 ## Launch plan
+
+These are the original release milestones. The unified interface has separate milestones, listed in
+[ROADMAP.md](ROADMAP.md).
 
 - M0 design and governance.
 - M1 deterministic discovery and Today view.

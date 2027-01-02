@@ -1,7 +1,8 @@
 # ADR0010: AppKit material host with Electron content
 
-- Status: Accepted; pilot and full material gates recorded in the migration audit.
+- Status: Superseded by [ADR 0014](0014-single-web-interface.md). Version 0.7.0 does not contain this interface.
 - Date:2026-09-05
+- Superseded on: 2027-01-01, when milestone M5-1 was accepted. The text below is history.
 
 Keep the Electron business layer and context-isolated React content. An owned Node-API module hosts native AppKit foreground controls in NSGlassEffectView.contentView and batches surfaces with NSGlassEffectContainerView. A plain AppKit parent holds the existing Chromium native root at the full-window bounds; native controls are separate native foreground children with their own AX/input ownership. No Chromium-private child search, V8 API or private Objective-C selector is used.
 

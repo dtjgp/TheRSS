@@ -9,12 +9,14 @@
 - 22-source adapters & catalog normalizers: `src/core/sources/`
 - Deterministic ranking & explainable match reasons: `src/core/ranking/`
 - SQLite schema, migrations, repositories, local search & analytics storage: `src/core/storage/`
+- Read-only filesystem binding for report files: `native/fsat/`
+- End-to-end tests for the features this role implements, when the contract assigns them
 - Core discovery orchestration & offline quality evaluation: `src/core/discovery/`, `src/core/evaluation/`, `src/core/interests/`, `src/core/personalization/`
 
 ## Mandatory Pre-Read
 
 1. `AGENTS.md`, `docs/DESIGN.md`, and `docs/ENGINEERING_PRACTICES.md`
-2. Relevant ADRs (`0004`, `0006`, `0007`, `0009`)
+2. Relevant ADRs (`0004`, `0006`, `0007`, `0009`; `0015` for library storage and migration)
 3. Task-specific `CHANGE_CONTRACT.md` and nearest unit/integration tests
 
 ## Non-Negotiable Constraints
@@ -30,5 +32,6 @@
 
 - Focused RED/GREEN unit, integration, and migration tests
 - `npm run check` (including `check:architecture`, lint, typecheck, coverage, build)
+- `npm run test:native-fsat` when `native/fsat/` changes
 - `npm run evaluate:discovery` when ranking or retrieval logic changes (explicitly note fixture vs opt-in live scope)
 - Report changed files, migration/rollback impact, test results, and residual risks.

@@ -1,0 +1,186 @@
+/* The search field, its list and the record page. The field itself is in shell.css. */
+.tr-search-area {
+  position: relative;
+  width: 100%;
+  max-width: 680px;
+  -webkit-app-region: no-drag;
+}
+
+.tr-search-area:focus-within .tr-search {
+  background: var(--tr-surface);
+  box-shadow: var(--tr-shadow);
+}
+
+.tr-search-hint {
+  padding-right: 10px;
+  color: var(--tr-text-3);
+  font-size: 12px;
+}
+
+.tr-search-list {
+  position: absolute;
+  z-index: 30;
+  top: 50px;
+  right: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  max-height: min(420px, calc(100vh - 88px));
+  padding: 8px 0;
+  /* The last line has its own background, which would cover the round corners. */
+  overflow: hidden;
+  border-radius: 16px;
+  background: var(--tr-menu);
+  box-shadow: var(--tr-shadow);
+}
+
+.tr-search-scopes {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 4px 16px 8px;
+}
+
+.tr-search-message {
+  flex: none;
+  padding: 8px 16px;
+  color: var(--tr-text-3);
+  font-size: 13px;
+}
+
+.tr-search-message:empty {
+  display: none;
+}
+
+.tr-search-message .tr-link {
+  margin-left: 12px;
+}
+
+.tr-search-results {
+  /* The last line stays at the end of the visible part. */
+  --tr-search-last: 58px;
+  min-height: 0;
+  overflow: auto;
+  scroll-padding-bottom: var(--tr-search-last);
+}
+
+.tr-search-heading {
+  padding: 10px 16px 4px;
+  color: var(--tr-text-2);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+/* The heading comes into view together with the first row below it. */
+.tr-search-heading + [role='group'] > .tr-search-row:first-child {
+  scroll-margin-top: 32px;
+}
+
+.tr-search-row {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 44px;
+  padding: 9px 16px;
+  text-align: left;
+}
+
+.tr-search-row:hover,
+.tr-search-row[aria-selected='true'] {
+  background: var(--tr-hover);
+}
+
+/* The background alone is too weak to show where Enter goes. */
+.tr-search-row[aria-selected='true']::before {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 3px;
+  background: var(--tr-accent);
+  content: '';
+}
+
+.tr-search-row[aria-disabled='true'] {
+  background: none;
+  opacity: 0.4;
+  cursor: default;
+}
+
+.tr-search-row .tr-icon {
+  color: var(--tr-text-3);
+}
+
+.tr-search-row > span {
+  min-width: 0;
+}
+
+.tr-search-title,
+.tr-search-row small {
+  display: block;
+}
+
+.tr-search-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tr-search-row small {
+  color: var(--tr-text-3);
+  font-size: 12px;
+  /* What tells two records apart is at the end, so the line is never cut. */
+  overflow-wrap: anywhere;
+}
+
+.tr-search-last {
+  position: sticky;
+  bottom: 0;
+  background: var(--tr-menu);
+}
+
+.tr-search-last:not(:first-child) {
+  margin-top: 6px;
+  padding-top: 7px;
+  border-top: 1px solid var(--tr-line);
+}
+
+.tr-record {
+  flex-direction: column;
+}
+
+/* A question can have 2,000 characters; the search details show all of them. */
+.tr-record-origin {
+  display: -webkit-box;
+  flex: none;
+  max-height: 44px;
+  margin: 12px 24px 0;
+  overflow: hidden;
+  color: var(--tr-text-3);
+  font-size: 13px;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 860px) {
+  .tr-search-hint {
+    display: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .tr-search-area:focus-within .tr-search,
+  .tr-search-row[aria-selected='true'] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+
+  .tr-search-list {
+    border: 1px solid CanvasText;
+  }
+}

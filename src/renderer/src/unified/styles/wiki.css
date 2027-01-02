@@ -1,0 +1,127 @@
+/* The dialogs that write to the wiki. */
+.tr-wiki-item {
+  margin-bottom: 16px;
+  overflow-wrap: anywhere;
+}
+
+.tr-wiki-item small {
+  color: var(--tr-text-3);
+  font-size: 13px;
+}
+
+.tr-wiki-step:focus,
+.tr-wiki-progress:focus,
+.tr-wiki-heading:focus {
+  outline: none;
+}
+
+.tr-wiki-heading {
+  margin-bottom: 8px;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 24px;
+}
+
+.tr-wiki-step > p {
+  color: var(--tr-text-2);
+}
+
+.tr-wiki-step .tr-loading p,
+.tr-wiki-step .tr-notice {
+  padding-right: 0;
+  padding-left: 0;
+}
+
+.tr-wiki-last {
+  margin-bottom: 16px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--tr-line);
+}
+
+.tr-wiki-last .tr-wiki-heading:first-child {
+  color: var(--tr-text-3);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.tr-wiki-facts > div {
+  display: grid;
+  grid-template-columns: 128px minmax(0, 1fr);
+  gap: 14px;
+  padding: 8px 0;
+  border-top: 1px solid var(--tr-line);
+}
+
+.tr-wiki-facts dt {
+  color: var(--tr-text-3);
+}
+
+.tr-wiki-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.tr-wiki-facts ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tr-wiki-facts li + li {
+  margin-top: 4px;
+}
+
+.tr-wiki-step .tr-disclosure {
+  padding-top: 12px;
+  border-top: 1px solid var(--tr-line);
+}
+
+.tr-wiki-step .tr-disclosure .tr-wiki-facts {
+  margin-top: 8px;
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.tr-wiki-step .tr-disclosure .tr-wiki-facts > div {
+  padding: 4px 0;
+  border-top: 0;
+}
+
+/* The buttons stay in view while a long preview scrolls, also over the padding of the dialog. */
+.tr-wiki-actions {
+  position: sticky;
+  bottom: -24px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin: 16px 0 -24px;
+  padding: 12px 0 24px;
+  background: var(--tr-surface);
+}
+
+.tr-wiki-actions > p {
+  flex: 1 1 100%;
+  color: var(--tr-text-2);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.tr-wiki-actions > .tr-wiki-reminder {
+  color: var(--tr-text-1);
+  font-weight: 500;
+}
+
+.tr-wiki-recheck {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-top: 8px;
+}
+
+@media (max-width: 560px) {
+  .tr-wiki-facts > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+}

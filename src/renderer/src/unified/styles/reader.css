@@ -1,0 +1,249 @@
+.tr-reader-toolbar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  padding: 10px 16px 0;
+}
+
+.tr-reader-toolbar .tr-spacer {
+  flex: 1;
+}
+
+.tr-article {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 8px 32px 48px;
+}
+
+.tr-article h1 {
+  font-size: 26px;
+  font-weight: 400;
+  line-height: 34px;
+  overflow-wrap: anywhere;
+}
+
+.tr-article-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  margin-top: 10px;
+  color: var(--tr-text-3);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.tr-article .tr-loading p {
+  padding: 12px 0;
+}
+
+.tr-contents {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin-bottom: 24px;
+  font-size: 13px;
+}
+
+.tr-contents .tr-link {
+  min-width: 0;
+  max-width: 100%;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+
+.tr-report-body {
+  margin-top: 22px;
+}
+
+/*
+ * The shared reading components keep the class names of the old page, because its HTML must not
+ * change. These rules style them here; the old global styles are never loaded.
+ */
+.tr-reading {
+  font-size: 16px;
+  line-height: 1.75;
+  overflow-wrap: anywhere;
+}
+
+.tr-reading :is(.rr-section-head, .reader-md-h2, .reader-md-h3) {
+  margin: 32px 0 8px;
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 28px;
+}
+
+.tr-reading .reader-md-h4 {
+  margin: 24px 0 8px;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 28px;
+}
+
+.tr-reading :is(.rr-section-block:first-child .rr-section-head, .tr-report-start > :first-child) {
+  margin-top: 0;
+}
+
+.tr-reading p {
+  margin: 0 0 12px;
+}
+
+.tr-reading :is(ul, ol) {
+  margin: 0 0 12px;
+  padding-left: 22px;
+}
+
+.tr-reading li {
+  margin: 4px 0;
+}
+
+.tr-reading .reader-task-item {
+  display: flex;
+  gap: 8px;
+  margin-left: -22px;
+  list-style: none;
+}
+
+/* Without this, a wide formula in the text makes the item, and with it the article, wider. */
+.tr-reading .reader-task-item > span:last-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.tr-reading .rr-l1-section:focus {
+  outline: none;
+}
+
+.tr-reading .reader-notice-box {
+  margin: 12px 0;
+  padding: 10px 0;
+  border-top: 1px solid var(--tr-line);
+  color: var(--tr-text-2);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.tr-reading .reader-notice-box strong {
+  font-weight: 500;
+}
+
+.tr-reading .reader-notice-box p {
+  margin: 0;
+}
+
+/* The source of formulas that go beyond the limit for one document; see `formula.css`. */
+.tr-reading :is(.reader-math-inline, .reader-math-equation) {
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  font-size: 13px;
+  white-space: pre-wrap;
+}
+
+.tr-reading .reader-math-equation {
+  margin: 0 0 12px;
+}
+
+.tr-reading .reader-table-scroll {
+  margin: 0 0 12px;
+  overflow-x: auto;
+}
+
+.tr-reading table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  line-height: 22px;
+  overflow-wrap: normal;
+}
+
+.tr-reading :is(th, td) {
+  padding: 9px 12px 9px 0;
+  border-bottom: 1px solid var(--tr-line);
+  text-align: left;
+  vertical-align: top;
+}
+
+.tr-reading th {
+  color: var(--tr-text-2);
+  font-weight: 500;
+}
+
+.tr-reading blockquote {
+  margin: 0 0 12px;
+  padding-left: 14px;
+  border-left: 2px solid var(--tr-line);
+  color: var(--tr-text-2);
+}
+
+.tr-reading hr {
+  margin: 24px 0;
+  border: 0;
+  border-top: 1px solid var(--tr-line);
+}
+
+.tr-reading :is(code, pre) {
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  font-size: 13px;
+}
+
+.tr-reading pre {
+  margin: 0 0 12px;
+  overflow-x: auto;
+  line-height: 20px;
+  overflow-wrap: normal;
+}
+
+.tr-reading .reader-literal-fallback {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.tr-reading .reader-safe-link {
+  color: var(--tr-text-2);
+}
+
+.tr-reading .reader-prov-details {
+  margin-top: 32px;
+  padding-top: 12px;
+  border-top: 1px solid var(--tr-line);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.tr-reading summary {
+  width: max-content;
+  color: var(--tr-text-2);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.tr-reading dl {
+  margin-top: 8px;
+}
+
+.tr-reading dl > div {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr);
+  gap: 14px;
+  padding: 4px 0;
+}
+
+.tr-reading dt {
+  color: var(--tr-text-3);
+}
+
+@media (max-width: 560px) {
+  .tr-reader-toolbar {
+    gap: 0;
+    padding: 8px 6px 0;
+  }
+
+  .tr-reader-toolbar .tr-icon-button {
+    width: 32px;
+  }
+
+  .tr-article {
+    padding: 8px 18px 40px;
+  }
+}

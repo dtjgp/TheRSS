@@ -3,87 +3,34 @@
 Use this reference when a proposal would change a durable product policy. A1-A9
 were accepted on 2026-08-28; see the decision log in
 `docs/audits/2026-08-28-taste-skill-integration/CHANGE_CONTRACT.md` (repository-root
-relative path). The A choices below are the current accepted defaults, not
-unanswered approval questions. Apply them within the current authorized task.
+relative path). The table below
+has the current choices. Apply them within the current authorized task.
 
 Reopen only the affected choice when the current request proposes a different
 policy or new surface. Present the concrete change, options, recommendation, and
 default behavior; continue work that does not depend on the missing decision.
 Current user decisions can amend this register without another confirmation.
 
-## D1: Durable Visual Profile
+## Current choices (2026-12-27)
 
-- Option A: `3 / 2 / 7` - stable, restrained, dense expert tool.
-- Option B: `4 / 3 / 6` - slightly more expressive spacing and motion.
-- Option C: broader redesign profile chosen per surface.
-- Recommendation: A for the desktop product; revisit separately for any future public website.
-- Default-safe behavior: apply the accepted `3 / 2 / 7` profile within authorized desktop work; reopen only when changing its values or applying a separate surface profile.
+The user approved them together with the unified interface.
 
-## D2: UI Dependencies
+| Gate              | Choice                                                                                                                   |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| D1 visual profile | The values in `docs/UNIFIED_UI_SPEC.md`; no dial values                                                                  |
+| D2 dependencies   | No new visual dependency; project-owned CSS and components. One narrowly justified library only after a technical spike  |
+| D3 typography     | Self-hosted `App UI Sans` for Latin text, system `PingFang SC` for Chinese                                               |
+| D4 color          | One accent plus separate error and saved colors; no color per page; every state has a cue without color                  |
+| D5 layout         | Five-item navigation, list and right-hand reading pane; change one surface only after a prototype proves better scanning |
+| D6 motion         | Short CSS state changes only; stopped for reduced motion                                                                 |
+| D7 icons          | Individual Material Symbols SVG files; no second family                                                                  |
+| D8 text           | Normal product punctuation; source-provided and evidence-bearing text is never rewritten                                 |
+| D9 imagery        | No generated or product photography and no remote images inside the application                                          |
 
-- Option A: no new visual dependency; native CSS and current React components.
-- Option B: allow one narrowly justified animation or primitive library after a technical spike.
-- Option C: adopt a full component/design system.
-- Recommendation: A; B only for a demonstrated behavior the current stack cannot implement safely.
-- Default-safe behavior: no package change.
+The choices of 2026-08-28 for the earlier interfaces are in the decision log above and in the Git history. They no
+longer apply.
 
-## D3: Typography
-
-- Option A: retain SF Pro/system font stack and tabular figures.
-- Option B: self-host one approved display/text family.
-- Recommendation: A for native desktop consistency and zero asset/dependency cost.
-- Default-safe behavior: preserve current tokens.
-
-## D4: Color Semantics
-
-- Option A: retain system accent, per-view identity, and semantic status colors.
-- Option B: collapse to one global accent plus neutral status treatment.
-- Recommendation: A because colors encode real state and product location.
-- Default-safe behavior: preserve current semantic roles and verify non-color equivalents.
-
-## D5: Information Density and Layout
-
-- Option A: preserve sidebar plus compact list-detail workspaces.
-- Option B: recompose one proven-problem surface while keeping navigation and data contracts.
-- Option C: broad card/grid redesign.
-- Recommendation: A, with B only after a fixture prototype proves better scanning or comprehension.
-- Default-safe behavior: no IA change.
-
-## D6: Motion
-
-- Option A: CSS-only state emphasis at intensity 2, with reduced-motion fallback.
-- Option B: richer transition layer at intensity 3-4.
-- Option C: Motion/GSAP scroll or physics effects.
-- Recommendation: A; TheRSS is a workflow tool, not a scroll narrative.
-- Default-safe behavior: no new animation beyond existing truthful feedback.
-
-## D7: Icons
-
-- Option A: retain Lucide and the existing standardized stroke weight.
-- Option B: migrate to Phosphor or another family.
-- Recommendation: A; migration has broad regression and maintenance cost without a proven user outcome.
-- Default-safe behavior: keep Lucide and do not mix families.
-
-## D8: Text and Punctuation
-
-- Option A: preserve normal product punctuation and source-provided content.
-- Option B: apply the upstream zero-em-dash rule only to newly authored marketing copy.
-- Recommendation: A inside the application; B may be reconsidered for a separate website.
-- Default-safe behavior: never rewrite evidence-bearing text.
-
-## D9: Imagery
-
-- Option A: no generated/product photography inside the desktop app.
-- Option B: one approved empty-state or onboarding illustration with provenance and packaging review.
-- Recommendation: A until a concrete empty-state problem is demonstrated.
-- Default-safe behavior: no image generation or remote placeholder URL.
-
-## D10: Current Task Slice
-
-The 2026-08-28 F1-F4 Discover slice was authorized through the decision log above
-and routed to
-`docs/audits/2026-08-28-external-ui-reference-refresh/CHANGE_CONTRACT.md`.
-That is historical scope, not a permanent instruction to restart that work.
+## Current Task Slice
 
 Use the current user request and its accepted change contract to choose the
 next slice. Preserve completed work and deliberately deferred items. Finish the

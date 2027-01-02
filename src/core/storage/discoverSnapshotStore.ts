@@ -6,6 +6,8 @@ import {
   type DiscoverSourceOutcome
 } from '../../shared/discover'
 import { parseDiscoverPlan } from '../discover/discoverPlan'
+import { redactSourceError, STORED_ERROR_LIMIT } from '../security/redactSourceError'
+import { obtainedTimes, type AskedSources } from './resultTime'
 import { parseStringList } from './rowParsers'
 
 interface DiscoverSessionRow {
@@ -86,9 +88,13 @@ function parseDiscoverProvenance(value: string): DiscoverSnapshot['provenance'] 
 
 export function saveDiscoverSnapshot(
   database: Database.Database,
-  snapshot: DiscoverSnapshot
+  snapshot: DiscoverSnapshot,
+  asked?: AskedSources
 ): void {
   const save = database.transaction(() => {
+    const provenance = asked
+      ? { ...snapshot.provenance, obtainedAt: obtainedTimes(database, asked, snapshot.createdAt) }
+      : snapshot.provenance
     database
       .prepare(
         `INSERT INTO discover_session(
@@ -108,7 +114,7 @@ export function saveDiscoverSnapshot(
         snapshot.runner,
         snapshot.status,
         JSON.stringify(snapshot.plan),
-        JSON.stringify(snapshot.provenance),
+        JSON.stringify(provenance),
         snapshot.createdAt
       )
 
@@ -193,7 +199,14 @@ function readDiscoverSnapshot(database: Database.Database, id?: string): Discove
   const sourceOutcome = (source: DiscoverySource): DiscoverSourceOutcome => {
     const row = sourceRows.find((candidate) => candidate.source === source)
     return row
-      ? { status: row.status, resultCount: row.result_count, error: row.error_message }
+      ? {
+          status: row.status,
+          resultCount: row.result_count,
+          error:
+            row.error_message === null
+              ? null
+              : redactSourceError(row.error_message, STORED_ERROR_LIMIT)
+        }
       : { status: 'not_searched', resultCount: 0, error: null }
   }
 
@@ -266,7 +279,7 @@ function readDiscoverSnapshot(database: Database.Database, id?: string): Discove
   }
 }
 
-function getDiscoverResult(
+export function getDiscoverResult(
   database: Database.Database,
   sessionId: string,
   itemId: string
@@ -290,6 +303,8 @@ function upsertDiscoverResult(
   forceSaved: boolean,
   updatedAt: string
 ): void {
+  // A damaged list must not replace a good one.
+  parseStringList(row.authors_json)
   database
     .prepare(
       `INSERT INTO discovery_item(

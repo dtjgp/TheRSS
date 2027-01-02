@@ -1,0 +1,258 @@
+.tr-frame {
+  /* The system window buttons keep their size when the page zooms, so the space does too. */
+  --tr-page-zoom: var(--rr-page-zoom, 1);
+  --tr-window-buttons: calc(80px / var(--tr-page-zoom));
+  --tr-navigation: 248px;
+
+  display: grid;
+  grid-template:
+    max(64px, calc(64px / var(--tr-page-zoom))) minmax(0, 1fr) /
+    var(--tr-navigation) minmax(0, 1fr);
+  height: 100%;
+}
+
+/* A page and everything behind a dialog are groups only; their content is part of the grid. */
+.tr-behind-dialog,
+.tr-surface {
+  display: contents;
+}
+
+.tr-surface[hidden] {
+  display: none;
+}
+
+.tr-frame--trial {
+  grid-template-rows: max(64px, calc(64px / var(--tr-page-zoom))) auto minmax(0, 1fr);
+}
+
+.tr-trial {
+  grid-column: 1 / -1;
+  padding: 4px 16px 6px;
+  color: var(--tr-text-2);
+  font-size: 13px;
+}
+
+.tr-frame--no-window-buttons {
+  --tr-window-buttons: 16px;
+}
+
+.tr-frame--collapsed {
+  --tr-navigation: 72px;
+}
+
+.tr-top {
+  display: grid;
+  grid-template-columns: minmax(248px, max-content) minmax(0, 1fr) auto;
+  grid-column: 1 / -1;
+  align-items: center;
+  padding-right: 12px;
+  -webkit-app-region: drag;
+}
+
+.tr-top button,
+.tr-search {
+  -webkit-app-region: no-drag;
+}
+
+.tr-brand {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-left: var(--tr-window-buttons);
+}
+
+.tr-brand img {
+  display: block;
+  flex: none;
+  width: 32px;
+  height: 32px;
+}
+
+.tr-brand b {
+  margin-left: 2px;
+  font-size: 18px;
+  font-weight: 500;
+}
+
+.tr-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  max-width: 680px;
+  height: 44px;
+  padding: 0 6px 0 14px;
+  border-radius: 22px;
+  background: var(--tr-field);
+  color: var(--tr-text-2);
+}
+
+.tr-search input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--tr-text-1);
+  font-size: 15px;
+  text-overflow: ellipsis;
+}
+
+.tr-search input::placeholder {
+  color: var(--tr-text-3);
+  opacity: 1;
+}
+
+.tr-nav {
+  padding: 4px 12px 12px;
+  overflow: auto;
+}
+
+.tr-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  height: 40px;
+  padding: 0 14px;
+  border-radius: 20px;
+  color: var(--tr-text-1);
+  text-align: left;
+}
+
+.tr-nav-item:hover {
+  background: var(--tr-hover);
+}
+
+.tr-nav-item[aria-current='page'] {
+  background: var(--tr-sel);
+  color: var(--tr-on-sel);
+  font-weight: 500;
+}
+
+.tr-nav-count {
+  margin-left: auto;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.tr-nav h2 {
+  padding: 18px 0 4px 14px;
+  color: var(--tr-text-3);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+/* A long name stays on its line; the title has the whole of it. */
+.tr-nav-projects .tr-nav-item span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A narrow navigation has one button with a menu in place of the project names. */
+.tr-nav-folder {
+  display: none;
+  justify-content: center;
+  width: 48px;
+  margin-top: 8px;
+}
+
+.tr-frame--collapsed .tr-nav {
+  padding: 4px 12px;
+}
+
+.tr-frame--collapsed .tr-nav-item {
+  justify-content: center;
+  width: 48px;
+  padding: 0;
+}
+
+.tr-frame--collapsed :is(.tr-nav-item > span, .tr-nav-projects) {
+  display: none;
+}
+
+.tr-frame--collapsed .tr-nav-folder {
+  display: flex;
+}
+
+.tr-main {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: 16px 0 0;
+  background: var(--tr-surface);
+}
+
+.tr-pane {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.tr-frame--focus {
+  grid-template-columns: 0 minmax(0, 1fr);
+}
+
+.tr-frame--focus .tr-nav,
+.tr-frame--focus .tr-list {
+  display: none;
+}
+
+.tr-frame--focus .tr-main {
+  grid-column: 1 / -1;
+  border-radius: 0;
+}
+
+@media (max-width: 1040px) {
+  .tr-frame:not(.tr-frame--focus) {
+    --tr-navigation: 72px;
+  }
+
+  .tr-top {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 16px;
+  }
+
+  .tr-top .tr-menu-toggle {
+    display: none;
+  }
+
+  .tr-nav {
+    padding: 4px 12px;
+  }
+
+  .tr-nav-item {
+    justify-content: center;
+    width: 48px;
+    padding: 0;
+  }
+
+  :is(.tr-nav-item > span, .tr-nav-projects) {
+    display: none;
+  }
+
+  .tr-nav-folder {
+    display: flex;
+  }
+}
+
+@media (max-width: 560px) {
+  .tr-frame:not(.tr-frame--focus) {
+    --tr-navigation: 52px;
+  }
+
+  .tr-brand b {
+    display: none;
+  }
+
+  .tr-nav,
+  .tr-frame--collapsed .tr-nav {
+    padding: 4px 2px;
+  }
+}

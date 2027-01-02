@@ -11,6 +11,91 @@ valid Developer ID, signing, and notarization.
 
 ## [Unreleased]
 
+Nothing yet.
+
+## [0.7.0] - not published
+
+This version exists only in the source. It has no tag, no download and no signature.
+
+### Removed
+
+- **The earlier interfaces.** The AppKit interface and the older web interface are deleted from the
+  source, and no variable, argument or file selects an interface. There is no switch back. If you need an
+  earlier interface, go back to the application that the installation kept, or to the published version 0.5.0
+  ([steps in Chinese](docs/LOCAL_UPDATE.md#退回上一个版本)). The
+  structure of the data tables did not change.
+
+### Changed
+
+- **The refresh of one source ranks by date and popularity only.** It does not use the old interest profile any
+  more, so the score, the reason and the order of an item can change, and an item that the old profile excluded
+  can show again. Items that are saved, were saved before they were dismissed, or have an analysis keep their
+  content and score. One kind of saved item is an exception: if only a bookmark of the old reading area made it
+  a saved item, a refresh updates its title, abstract and score. Its saved mark and its notes stay. The old
+  profile stays in the database and is not read. GitHub still has no separate refresh.
+- The reason of a paper in a Markdown digest is read after any label of the form `<one word> angle:`. Before, only
+  one fixed project name was accepted there. Digests that could be read before can still be read.
+- The read-only MCP tool `list_today_items` has the same name, parameters and fields. Its title and description
+  now say that it lists historical data of the old Today inbox.
+
+### Fixed
+
+- When a start fails after the data is open, TheRSS waits for the writes that the user confirmed before it
+  closes the database and ends. It reports the failure once.
+- Closing the window while it loads is not reported as a failed start any more.
+- When the refresh of a source fails, the error that is stored and shown no longer has paths of this computer or
+  tokens in it. A token with a line break or a space inside is refused before any request, with its own message.
+  Errors that were stored before do not change.
+
+## [0.6.0] - not published
+
+This version exists only in the source. It has no tag, no download and no signature.
+
+### Added
+
+- **Unified interface.** One window with 今日, 周报, 发现, 资料库, 统计 and 设置 replaces the separate
+  workspaces. It reads daily and weekly reports from a folder that the user chooses, and never changes them.
+- **Library.** One row for each paper from all sources and dates, with to-read, saved, analyzed and dismissed
+  items, projects, notes with categories, and undo.
+- **Language.** 设置 → 外观 → 语言 selects 中文 (default) or English without a restart.
+- **Analyses in the language of the interface.** With English, a new analysis is written in English and stores
+  its own prompt version. Earlier analyses do not change.
+- Settings in the same window: 信息源, 阅读资料, 分析, 连接 and 外观, with a light and a dark theme and zoom
+  from 80% to 150%. A reminder appears before unsaved content is lost.
+- `npm run package:test` builds the separate application `TheRSS Test.app`, and `npm run check:packages`
+  checks both packages, including their version.
+
+### Changed
+
+- **The unified interface is the default.** The previous one stays for one version: quit TheRSS and run
+  `open --env THERSS_UI=appkit "$HOME/Applications/TheRSS Dev.app"`. A later version removes it.
+- Only one copy of the application runs for each data folder. A second start shows the window of the first.
+- A start from the source shows only a notice page. Use `npm run trial:unified`, which has synthetic data.
+- A start that fails explains the reason in Chinese and English.
+- New application icon.
+- In all interfaces, the update of a saved item is offered only for a search result whose time is known and
+  later than every known time of the saved content. An earlier result can no longer replace content that a
+  refresh of the old interface changed back. There is no offer and no update when a record is damaged or its
+  time cannot be verified. Searches from before this version are no longer offered; a new search offers its
+  results again. An item with a publication date in the future can also be updated.
+
+### Fixed
+
+- The first upgrade from 0.5.0 could stop because the installer had made the folder `backups/` readable for
+  others. The installer and the application now correct such a folder, and refuse links and folders of others.
+- The installer checks the integrity and the number of rows of its backup before it replaces the application,
+  brings the old application back after a failure, and accepts only one expected package with `--expect`. It
+  keeps `install.lock` when the old application is not confirmed to be back. The lock and the receipt have the
+  fingerprint of the old application, so that it can be told from an unconfirmed new one.
+- A saved key that cannot be read has its own message. It was shown as a general failure, and is not deleted.
+
+### Security
+
+- In all interfaces, an error or a reply of a model service can no longer show its key: the reply is
+  dropped, and the error has a fixed text.
+- The start checks that the data folder and the database belong to the user and are not links.
+- In an English analysis request, a source can no longer write the mark that ends its own text.
+
 ## [0.5.0] - 2026-11-27
 
 Unsigned arm64/macOS 26+ pre-release. See the
@@ -205,6 +290,8 @@ and first GitHub publication (milestones M1–M4).
   (`409cdef`)
 
 [Unreleased]: https://github.com/dtjgp/TheRSS/compare/v0.5.0...HEAD
+[0.7.0]: https://github.com/dtjgp/TheRSS/compare/v0.5.0...HEAD
+[0.6.0]: https://github.com/dtjgp/TheRSS/compare/v0.5.0...HEAD
 [0.5.0]: https://github.com/dtjgp/TheRSS/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/dtjgp/TheRSS/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/dtjgp/TheRSS/compare/v0.2.0...v0.3.0

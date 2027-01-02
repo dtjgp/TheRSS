@@ -1,0 +1,170 @@
+.tr-source-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding-bottom: 8px;
+}
+
+.tr-source-filters .tr-setting-input {
+  flex: 1 1 220px;
+}
+
+.tr-settings-content > .tr-notice {
+  margin: 0 0 12px;
+}
+
+.tr-source-none {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+  padding: 24px 0;
+}
+
+.tr-source-group ul {
+  padding: 0;
+  list-style: none;
+}
+
+.tr-source-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 0 6px;
+  border-bottom: 1px solid var(--tr-line);
+}
+
+.tr-source-heading h2 {
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.tr-source-heading span,
+.tr-source-text p,
+.tr-source-use > span,
+.tr-source-note {
+  color: var(--tr-text-3);
+  font-size: 13px;
+}
+
+.tr-source {
+  padding: 11px 0;
+  border-bottom: 1px solid var(--tr-line);
+}
+
+.tr-source-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 24px;
+}
+
+.tr-source-text {
+  position: relative;
+  flex: 1 1 280px;
+  min-width: 0;
+}
+
+/* A press anywhere on the name and the status opens the row. */
+.tr-source-name::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+}
+
+.tr-source-text p {
+  padding-left: 24px;
+  overflow-wrap: anywhere;
+}
+
+.tr-source-text p[data-problem],
+.tr-source-note [data-problem] {
+  color: var(--tr-error);
+}
+
+.tr-source-use {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 12px;
+}
+
+.tr-source > .tr-setting-status,
+.tr-source-content {
+  padding-left: 24px;
+}
+
+.tr-source-facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 4px 16px;
+  padding: 12px 0;
+  font-size: 13px;
+}
+
+.tr-source-facts dt {
+  color: var(--tr-text-3);
+}
+
+.tr-source-facts dd {
+  overflow-wrap: anywhere;
+}
+
+.tr-source-refresh {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.tr-source-refresh h3 {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+/* Why it is off is always written beside it, so it can look so at once. */
+.tr-source-refresh .tr-button[aria-disabled='true'] {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.tr-source-note p {
+  padding: 4px 0;
+}
+
+.tr-source-items li {
+  padding: 12px 0;
+}
+
+.tr-source-items li + li {
+  border-top: 1px solid var(--tr-line);
+}
+
+.tr-source-items h4 {
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.tr-source-items li > .tr-formula-text {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  color: var(--tr-text-2);
+  font-size: 13px;
+}
+
+.tr-source-items p {
+  padding-top: 4px;
+  color: var(--tr-text-3);
+  font-size: 13px;
+}
+
+@media (max-width: 560px) {
+  .tr-source-use {
+    width: 100%;
+    justify-content: space-between;
+    padding-left: 24px;
+  }
+}

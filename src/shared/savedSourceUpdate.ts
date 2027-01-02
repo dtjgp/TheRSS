@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import type { DashboardItem, DashboardSnapshot } from './api'
+import type { DashboardItem } from './api'
 
 const identifier = z
   .string()
@@ -33,5 +33,4 @@ export type SavedSourceUpdateStatus = 'updated' | 'unchanged' | 'conflict' | 'un
 export interface SavedSourceUpdateResult {
   readonly status: SavedSourceUpdateStatus
   readonly item: DashboardItem | null
-  readonly dashboard: DashboardSnapshot
 }

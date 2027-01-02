@@ -8,6 +8,9 @@
 
 - Product & workflow governance: `PRODUCT.md`, `GOALS.md`, `docs/ROADMAP.md`, `docs/decisions/`, `docs/audits/`
 - Cross-layer contract freeze: `src/shared/`, `src/main/windowApplication.ts`
+- Interface specification: `docs/DESIGN.md`, `docs/UNIFIED_UI_SPEC.md`
+- Contract-assigned files (`contractAssignedPaths` in `roster.json`), such as `src/main/index.ts` and `src/main/readerService*.ts`: name the one role that may modify each file in every step contract. A file that the contract does not name is not editable in that step. A contract can also grant a role listed changes in a path that another role owns, for that step only; the grant takes precedence over `ownedPaths`.
+- Independent review records: copy the reviewer's conclusion into the contract. The reviewer does not edit it.
 - Worktree integration, final full-gate verification, and evidence closeout
 
 ## Core Responsibilities

@@ -1,45 +1,21 @@
-import { cp, mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+import { execFileSync } from 'node:child_process'
+import { mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import Database from 'better-sqlite3'
-import { afterEach, describe, expect, it } from 'vitest'
-import { installLocalBeta } from '../../scripts/local-beta-installer.mjs'
+import { describe, expect, it, vi } from 'vitest'
+import { installLocalBeta, installerArguments } from '../../scripts/local-beta-installer.mjs'
+import {
+  copyFixture,
+  makeApp,
+  makeDatabase,
+  makeRelease,
+  makeRoot
+} from './localBetaInstaller.testSupport'
 
-const roots: string[] = []
-
-async function makeRoot(): Promise<string> {
-  const root = await mkdtemp(join(tmpdir(), 'therss-installer-test-'))
-  roots.push(root)
-  return root
-}
-
-async function makeApp(path: string, asarContents: string): Promise<void> {
-  const framework = join(path, 'Contents', 'Frameworks', 'Electron Framework.framework')
-  await mkdir(join(framework, 'Versions', 'A', 'Resources'), { recursive: true })
-  await mkdir(join(path, 'Contents', 'Resources'), { recursive: true })
-  await writeFile(join(framework, 'Versions', 'A', 'Resources', 'icudtl.dat'), 'icu')
-  await symlink('A', join(framework, 'Versions', 'Current'))
-  await symlink('Versions/Current/Resources', join(framework, 'Resources'))
-  await writeFile(join(path, 'Contents', 'Resources', 'app.asar'), asarContents)
-}
-
-async function copyFixture(source: string, destination: string): Promise<void> {
-  await cp(source, destination, { recursive: true, verbatimSymlinks: true })
-}
-
-function makeDatabase(path: string): void {
-  const database = new Database(path)
-  try {
-    database.exec('CREATE TABLE evidence (id TEXT PRIMARY KEY)')
-    database.prepare('INSERT INTO evidence(id) VALUES (?)').run('retained-research-record')
-  } finally {
-    database.close()
-  }
-}
-
-afterEach(async () => {
-  await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true })))
-})
+vi.mock('../main/macSystem', async (original) =>
+  (await import('../main/macSystem.testSupport')).macSystemOr(original)
+)
 
 describe('installLocalBeta', () => {
   it('installs changed native payloads even when app.asar is identical', async () => {
@@ -47,8 +23,8 @@ describe('installLocalBeta', () => {
       applicationsDirectory = join(root, 'Applications')
     const sourceApp = join(root, 'release', 'TheRSS.app'),
       targetApp = join(applicationsDirectory, 'TheRSS Dev.app')
-    await makeApp(sourceApp, 'same-asar')
-    await makeApp(targetApp, 'same-asar')
+    await makeRelease(sourceApp, 'same-asar')
+    await makeRelease(targetApp, 'same-asar')
     await writeFile(join(sourceApp, 'Contents', 'Resources', 'native.node'), 'new native bytes')
     await writeFile(join(targetApp, 'Contents', 'Resources', 'native.node'), 'old native bytes')
     const receipt = await installLocalBeta({
@@ -71,7 +47,7 @@ describe('installLocalBeta', () => {
       applicationsDirectory = join(root, 'Applications')
     const sourceApp = join(root, 'release', 'TheRSS.app'),
       targetApp = join(applicationsDirectory, 'TheRSS Dev.app')
-    await makeApp(sourceApp, 'new')
+    await makeRelease(sourceApp, 'new')
     await makeApp(targetApp, 'old')
     await expect(
       installLocalBeta({
@@ -93,8 +69,8 @@ describe('installLocalBeta', () => {
     const sourceApp = join(root, 'release', 'TheRSS.app')
     const targetApp = join(applicationsDirectory, 'TheRSS Dev.app')
     const databasePath = join(root, 'Library', 'Application Support', 'therss', 'therss.sqlite')
-    await makeApp(sourceApp, 'same-release')
-    await makeApp(targetApp, 'same-release')
+    await makeRelease(sourceApp, 'same-release')
+    await makeRelease(targetApp, 'same-release')
     await mkdir(join(databasePath, '..'), { recursive: true })
     makeDatabase(databasePath)
 
@@ -124,7 +100,7 @@ describe('installLocalBeta', () => {
     const targetApp = join(applicationsDirectory, 'TheRSS Dev.app')
     const databasePath = join(root, 'Library', 'Application Support', 'therss', 'therss.sqlite')
     const timestamp = '2026-08-26T18-01-00-000Z'
-    await makeApp(sourceApp, 'new-release')
+    await makeRelease(sourceApp, 'new-release')
     await makeApp(targetApp, 'old-release')
     await mkdir(join(databasePath, '..'), { recursive: true })
     makeDatabase(databasePath)
@@ -150,7 +126,7 @@ describe('installLocalBeta', () => {
     expect(result.sourceAsarSha256).toBe(result.installedAsarSha256)
     expect(result.sourceBundleSha256).toBe(result.installedBundleSha256)
     expect(await readFile(result.receiptPath, 'utf8')).toContain('"status": "completed"')
-    expect(await readFile(join(targetApp, 'Contents', 'Resources', 'app.asar'), 'utf8')).toBe(
+    expect(await readFile(join(targetApp, 'Contents', 'Resources', 'app.asar'), 'utf8')).toContain(
       'new-release'
     )
 
@@ -171,7 +147,7 @@ describe('installLocalBeta', () => {
     const sourceApp = join(root, 'release', 'TheRSS.app')
     const supportDirectory = join(root, 'Library', 'Application Support', 'therss')
     const databasePath = join(supportDirectory, 'therss.sqlite')
-    await makeApp(sourceApp, 'new-release')
+    await makeRelease(sourceApp, 'new-release')
     await mkdir(supportDirectory, { recursive: true })
     await writeFile(join(supportDirectory, 'install.lock'), '{"pid":99}')
 
@@ -194,7 +170,7 @@ describe('installLocalBeta', () => {
       applicationsDirectory = join(root, 'Applications')
     const sourceApp = join(root, 'release', 'TheRSS.app'),
       targetApp = join(applicationsDirectory, 'TheRSS Dev.app')
-    await makeApp(sourceApp, 'new')
+    await makeRelease(sourceApp, 'new')
     await makeApp(targetApp, 'old')
     await writeFile(join(sourceApp, 'Contents', 'Resources', 'native.node'), 'verified bytes')
     await expect(
@@ -225,7 +201,7 @@ describe('installLocalBeta', () => {
       targetApp = join(applicationsDirectory, 'TheRSS Dev.app')
     const support = join(root, 'data'),
       timestamp = '2026-09-07-receipt-collision'
-    await makeApp(sourceApp, 'new')
+    await makeRelease(sourceApp, 'new')
     await makeApp(targetApp, 'old')
     await mkdir(join(support, 'install-receipts'), { recursive: true })
     await writeFile(
@@ -253,7 +229,7 @@ describe('installLocalBeta', () => {
     const sourceApp = join(root, 'release', 'TheRSS.app'),
       targetApp = join(applicationsDirectory, 'TheRSS Dev.app')
     const timestamp = '2026-10-28-hidden-staging'
-    await makeApp(sourceApp, 'new')
+    await makeRelease(sourceApp, 'new')
     await makeApp(targetApp, 'old')
     const destinations: string[] = []
     await installLocalBeta({
@@ -283,7 +259,7 @@ describe('installLocalBeta', () => {
       applicationsDirectory = join(root, 'Applications')
     const sourceApp = join(root, 'release', 'TheRSS.app'),
       targetApp = join(applicationsDirectory, 'TheRSS Dev.app')
-    await makeApp(sourceApp, 'new')
+    await makeRelease(sourceApp, 'new')
     await makeApp(targetApp, 'old')
     await expect(
       installLocalBeta({
@@ -311,7 +287,7 @@ describe('installLocalBeta', () => {
       const sourceApp = join(root, 'release', 'TheRSS.app'),
         targetApp = join(applicationsDirectory, 'TheRSS Dev.app')
       const support = join(root, 'data')
-      await makeApp(sourceApp, 'new')
+      await makeRelease(sourceApp, 'new')
       await makeApp(targetApp, 'old')
       await mkdir(join(applicationsDirectory, leftover))
       const install = () =>
@@ -342,7 +318,7 @@ describe('installLocalBeta', () => {
     const sourceApp = join(root, 'release', 'TheRSS.app')
     const targetApp = join(applicationsDirectory, 'TheRSS Dev.app')
     const databasePath = join(root, 'Library', 'Application Support', 'therss', 'therss.sqlite')
-    await makeApp(sourceApp, 'new-release')
+    await makeRelease(sourceApp, 'new-release')
     await makeApp(targetApp, 'old-release')
     await mkdir(join(databasePath, '..'), { recursive: true })
     makeDatabase(databasePath)
@@ -367,4 +343,36 @@ describe('installLocalBeta', () => {
       'old-release'
     )
   })
+})
+
+describe('the arguments of the installer', () => {
+  const fingerprint = 'a1'.repeat(32)
+  it('are the switch for the same package and one fingerprint', () => {
+    expect(installerArguments([])).toEqual({ force: false })
+    expect(installerArguments(['--force', `--expect=${fingerprint}`])).toEqual({
+      ...{ force: true, expectedFingerprint: fingerprint }
+    })
+  })
+
+  it.each([
+    [['--expect']],
+    [['--expect=']],
+    [['--expect=a1']],
+    [[`--expect=${fingerprint.toUpperCase()}`]],
+    [[`--expect=${fingerprint}`, `--expect=${fingerprint}`]],
+    [['--expect', fingerprint]],
+    [['--other']]
+  ])('are refused when they are %j', (given) => {
+    expect(() => installerArguments(given)).toThrow('installer argument')
+  })
+})
+
+it('runs with Node.js alone, which reads the TypeScript of the shared check', () => {
+  const module = pathToFileURL(join(import.meta.dirname, '../../scripts/local-beta-installer.mjs'))
+  const text = `import(${JSON.stringify(module.href)}).then((m) => console.log(typeof m.installLocalBeta))`
+  const output = execFileSync(process.execPath, ['--input-type=module', '-e', text], {
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe']
+  })
+  expect(output.trim()).toBe('function')
 })

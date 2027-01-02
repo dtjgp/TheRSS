@@ -1,0 +1,412 @@
+{
+  "repository": "google/material-design-icons",
+  "license": "Apache-2.0",
+  "modification": "The path data is unchanged. The SVG element is a React component that uses currentColor and the interface size.",
+  "icons": [
+    {
+      "name": "add",
+      "variant": "outlined",
+      "source": "source/add.svg",
+      "commit": "10ecc14790612ca8fd164e3f4ffe9c16fc50d5b7",
+      "upstreamPath": "symbols/web/add/materialsymbolsoutlined/add_24px.svg",
+      "sha256": "e9532de2b9be01ce951e899e98ee673bb97acd574f0db118feb72fe074a1c376",
+      "modified": true
+    },
+    {
+      "name": "arrow_back",
+      "variant": "outlined",
+      "source": "source/arrow_back.svg",
+      "commit": "10ecc14790612ca8fd164e3f4ffe9c16fc50d5b7",
+      "upstreamPath": "symbols/web/arrow_back/materialsymbolsoutlined/arrow_back_24px.svg",
+      "sha256": "bf55d4c9579f814d48fc03045f1098b1eb4d2f86f479dcc82c18ef521b957e62",
+      "modified": true
+    },
+    {
+      "name": "article",
+      "variant": "outlined",
+      "source": "source/article.svg",
+      "commit": "10ecc14790612ca8fd164e3f4ffe9c16fc50d5b7",
+      "upstreamPath": "symbols/web/article/materialsymbolsoutlined/article_24px.svg",
+      "sha256": "08c75a3ecb09acab2b5e34744c66d2a11fd648664f239e6b761641510d15a3d5",
+      "modified": true
+    },
+    {
+      "name": "bar_chart",
+      "variant": "outlined",
+      "source": "source/bar_chart.svg",
+      "commit": "10ecc14790612ca8fd164e3f4ffe9c16fc50d5b7",
+      "upstreamPath": "symbols/web/bar_chart/materialsymbolsoutlined/bar_chart_24px.svg",
+      "sha256": "20fe01f4d43fb4afb0b58461424e27dd4dcb712c1bb0233e2b0140b626d0412a",
+      "modified": true
+    },
+    {
+      "name": "check",
+      "variant": "outlined",
+      "source": "source/check.svg",
+      "commit": "10ecc14790612ca8fd164e3f4ffe9c16fc50d5b7",
+      "upstreamPath": "symbols/web/check/materialsymbolsoutlined/check_24px.svg",
+      "sha256": "01edd53418816632be08e9565b8ca40d9028c230a8a67baaf4b8a1de20db00e6",
+      "modified": true
+    },
+    {
+      "name": "chevron_left",
+      "variant": "outlined",
+      "source": "source/chevron_left.svg",
+      "commit": "10ecc14790612ca8fd164e3f4ffe9c16fc50d5b7",
+      "upstreamPath": "symbols/web/chevron_left/materialsymbolsoutlined/chevron_left_24px.svg",
+      "sha256": "b1df6b8d30d0320c97db2368f7e41123e1a7817932aa01cd865013ed6f7c7048",
+      "modified": true
+    },
+    {
+      "name": "chevron_right",
+      "variant": "outlined",
+      "source": "source/chevron_right.svg",
+      "commit": "10ecc14790612ca8fd164e3f4ffe9c16fc50d5b7",
+      "upstreamPath": "symbols/web/chevron_right/materialsymbolsoutlined/chevron_right_24px.svg",
+      "sha256": "f6b777ee0ce9059b5f8eea987d813ab12c4f309ba431063153841c742e668ac0",
+      "modified": true
+    },
+    {
+      "name": "close",
+      "variant": "outlined",
+      "source": "source/close.svg",
+      "commit": "10ecc14790612ca8fd164e3f4ffe9c16fc50d5b7",
+      "upstreamPath": "symbols/web/close/materialsymbolsoutlined/close_24px.svg",
+      "sha256": "a82592b0faa0b104a4d4b0530bb05c6a4bfed5728f5aad03ae8e7a19f32b5511",
+      "modified": true
+    },
+    {
+      "name": "code",
+      "variant": "outlined",
+      "source": "source/code.svg",
+      "commit": "10ecc14790612ca8fd164e3f4ffe9c16fc50d5b7",
+      "upstreamPath": "symbols/web/code/materialsymbolsoutlined/code_24px.svg",
+      "sha256": "c143cc75a602f8d003d3d1aea63e20a11a713af876f0926659f67af04f7cc026",
+      "modified": true
+    },
+    {
+      "name": "collections_bookmark",
+      "variant": "outlined",
+      "source": "source/collections_bookmark.svg",
+      "commit": "10ecc14790612ca8fd164e3f4ffe9c16fc50d5b7",
+      "upstreamPath": "symbols/web/collections_bookmark/materialsymbolsoutlined/collections_bookmark_24px.svg",
+      "sha256": "204baa16a24087566824e488bb62f39916317250a25ba13874914a6f2f52c514",
+      "modified": true
+    },
+    {
+      "name": "collections_bookmark",
+      "variant": "fill",
+      "source": "source/collections_bookmark_fill1.svg",
+      "commit": "10ecc14790612ca8fd164e3f4ffe9c16fc50d5b7",
+      "upstreamPath": "symbols/web/collections_bookmark/materialsymbolsoutlined/collections_bookmark_fill1_24px.svg",
+      "sha256": "e7de652548d81181edc15ded4e6e492e1d483dbf501efabb04f91ae730565748",
+      "modified": true
+    },
+    {
+      "name": "content_copy",
+      "variant": "outlined",
+      "source": "source/content_copy.svg",
+      "commit": "10ecc14790612ca8fd164e3f4ffe9c16fc50d5b7",
+      "upstreamPath": "symbols/web/content_copy/materialsymbolsoutlined/content_copy_24px.svg",
+      "sha256": "3575c3fdb035a66097bed9a7597620e313ed1efa051eb586a7335348c3fdff35",
+      "modified": true
+    },
+    {
+      "name": "create_new_folder",
+      "variant": "outlined",
+      "source": "source/create_new_folder.svg",
+      "commit": "10ecc14790612ca8fd164e3f4ffe9c16fc50d5b7",
+      "upstreamPath": "symbols/web/create_new_folder/materialsymbolsoutlined/create_new_folder_24px.svg",
+      "sha256": "7822dc2a42f1590c071fd266d686c5d76cb3ab74c42971a8ea5e93a53939ab10",
+      "modified": true
+    },
+    {
+      "name": "date_range",
+      "variant": "outlined",
+      "source": "source/date_range.svg",
+      "commit": "10ecc14790612ca8fd164e3f4ffe9c16fc50d5b7",
+      "upstreamPath": "symbols/web/date_range/materialsymbolsoutlined/date_range_24px.svg",
+      "sha256": "c9bd0feb3245ff1fbd322508c10eba75b863a0950f762a229bc85590a427567b",
+      "modified": true
+    },
+    {
+      "name": "date_range",
+      "variant": "fill",
+      "source": "source/date_range_fill1.svg",
+      "commit": "10ecc14790612ca8fd164e3f4ffe9c16fc50d5b7",
+      "upstreamPath": "symbols/web/date_range/materialsymbolsoutlined/date_range_fill1_24px.svg",
+      "sha256": "7894156558cf4e4a1fb6813213b5249a63756591febd8f8e65b225657956b367",
+      "modified": true
+    },
+    {
+      "name": "delete",
+      "variant": "outlined",
+      "source": "source/delete.svg",
+      "commit": "10ecc14790612ca8fd164e3f4ffe9c16fc50d5b7",
+      "upstreamPath": "symbols/web/delete/materialsymbolsoutlined/delete_24px.svg",
+      "sha256": "ec75e756af4e37a926a2f64ef8f59eac85276a658fc8a7aef0cc12c5e871e971",
+      "modified": true
+    },
+    {
+      "name": "description",
+      "variant": "outlined",
+      "source": "source/description.svg",
+      "commit": "10ecc14790612ca8fd164e3f4ffe9c16fc50d5b7",
+      "upstreamPath": "symbols/web/description/materialsymbolsoutlined/description_24px.svg",
+      "sha256": "65e2c1ac1ca2d0a894c8d8d89e530cb5df940d7ff0effbeb8c5f4b234a477670",
+      "modified": true
+    },
+    {
+      "name": "edit",
+      "variant": "outlined",
+      "source": "source/edit.svg",
+      "commit": "10ecc14790612ca8fd164e3f4ffe9c16fc50d5b7",
+      "upstreamPath": "symbols/web/edit/materialsymbolsoutlined/edit_24px.svg",
+      "sha256": "f3f51206ef9bf7d34db55058aa6be3e4f307c2d749fb8071785c360a84fa1622",
+      "modified": true
+    },
+    {
+      "name": "folder",
+      "variant": "outlined",
+      "source": "source/folder.svg",
+      "commit": "10ecc14790612ca8fd164e3f4ffe9c16fc50d5b7",
+      "upstreamPath": "symbols/web/folder/materialsymbolsoutlined/folder_24px.svg",
+      "sha256": "79fb2fcbc1c00108eefe7f9fcff7537ea9fe812bc00e1c8cba6050cf69f3e087",
+      "modified": true
+    },
+    {
+      "name": "folder",
+      "variant": "fill",
+      "source": "source/folder_fill1.svg",
+      "commit": "10ecc14790612ca8fd164e3f4ffe9c16fc50d5b7",
+      "upstreamPath": "symbols/web/folder/materialsymbolsoutlined/folder_fill1_24px.svg",
+      "sha256": "3f846e3a37378620257f9069f923fc83d5328ccf2d48bb3ca79729fe99f9239b",
+      "modified": true
+    },
+    {
+      "name": "fullscreen",
+      "variant": "outlined",
+      "source": "source/fullscreen.svg",
+      "commit": "10ecc14790612ca8fd164e3f4ffe9c16fc50d5b7",
+      "upstreamPath": "symbols/web/fullscreen/materialsymbolsoutlined/fullscreen_24px.svg",
+      "sha256": "f969697b7cfd535c71099fdb4e2b30b85fce365ed24b5d2e967466f86e19101a",
+      "modified": true
+    },
+    {
+      "name": "fullscreen_exit",
+      "variant": "outlined",
+      "source": "source/fullscreen_exit.svg",
+      "commit": "10ecc14790612ca8fd164e3f4ffe9c16fc50d5b7",
+      "upstreamPath": "symbols/web/fullscreen_exit/materialsymbolsoutlined/fullscreen_exit_24px.svg",
+      "sha256": "b64aa3ea051e34a80201d3a756c5b253aee2653b81142918d6852ca4ca483eb5",
+      "modified": true
+    },
+    {
+      "name": "history",
+      "variant": "outlined",
+      "source": "source/history.svg",
+      "commit": "10ecc14790612ca8fd164e3f4ffe9c16fc50d5b7",
+      "upstreamPath": "symbols/web/history/materialsymbolsoutlined/history_24px.svg",
+      "sha256": "9dbbac013fd1a1fa4677670e64164f953647e32878c2870909a3e0910f28b0d9",
+      "modified": true
+    },
+    {
+      "name": "info",
+      "variant": "outlined",
+      "source": "source/info.svg",
+      "commit": "10ecc14790612ca8fd164e3f4ffe9c16fc50d5b7",
+      "upstreamPath": "symbols/web/info/materialsymbolsoutlined/info_24px.svg",
+      "sha256": "33c77c7a4f193445d0136b970ad4b5a80ba8cc340603465d4cb46a1f8abec4ec",
+      "modified": true
+    },
+    {
+      "name": "keyboard_arrow_down",
+      "variant": "outlined",
+      "source": "source/keyboard_arrow_down.svg",
+      "commit": "10ecc14790612ca8fd164e3f4ffe9c16fc50d5b7",
+      "upstreamPath": "symbols/web/keyboard_arrow_down/materialsymbolsoutlined/keyboard_arrow_down_24px.svg",
+      "sha256": "0ede97ad33e3ca035e14c7219a78e37b0cfad9e215420b3c2926e121bdba7230",
+      "modified": true
+    },
+    {
+      "name": "keyboard_arrow_up",
+      "variant": "outlined",
+      "source": "source/keyboard_arrow_up.svg",
+      "commit": "10ecc14790612ca8fd164e3f4ffe9c16fc50d5b7",
+      "upstreamPath": "symbols/web/keyboard_arrow_up/materialsymbolsoutlined/keyboard_arrow_up_24px.svg",
+      "sha256": "b607540fa7d3fb3d1d051a62da7108b7b6f8af9c7d1d9270d9b8e2b3a3c0bd25",
+      "modified": true
+    },
+    {
+      "name": "mark_email_read",
+      "variant": "outlined",
+      "source": "source/mark_email_read.svg",
+      "commit": "10ecc14790612ca8fd164e3f4ffe9c16fc50d5b7",
+      "upstreamPath": "symbols/web/mark_email_read/materialsymbolsoutlined/mark_email_read_24px.svg",
+      "sha256": "429e35fd4b57370901a7de4ddd2c24eab2bce5e21f11d88e9bfddbb92877c803",
+      "modified": true
+    },
+    {
+      "name": "menu",
+      "variant": "outlined",
+      "source": "source/menu.svg",
+      "commit": "10ecc14790612ca8fd164e3f4ffe9c16fc50d5b7",
+      "upstreamPath": "symbols/web/menu/materialsymbolsoutlined/menu_24px.svg",
+      "sha256": "30f1250c0ee5bfc0c4eaf6d4f2b4c25701b84c55af69929e93a5e751084f224d",
+      "modified": true
+    },
+    {
+      "name": "more_vert",
+      "variant": "outlined",
+      "source": "source/more_vert.svg",
+      "commit": "10ecc14790612ca8fd164e3f4ffe9c16fc50d5b7",
+      "upstreamPath": "symbols/web/more_vert/materialsymbolsoutlined/more_vert_24px.svg",
+      "sha256": "f3959916d17e6ec783267c2753bdddfe4b3f4b12b835c875231dbbba792f070b",
+      "modified": true
+    },
+    {
+      "name": "newspaper",
+      "variant": "outlined",
+      "source": "source/newspaper.svg",
+      "commit": "10ecc14790612ca8fd164e3f4ffe9c16fc50d5b7",
+      "upstreamPath": "symbols/web/newspaper/materialsymbolsoutlined/newspaper_24px.svg",
+      "sha256": "5ef4e1aee051d1e493e7a3daa4266eda4dd560af37dde2d4d81478b6b0241b8c",
+      "modified": true
+    },
+    {
+      "name": "open_in_new",
+      "variant": "outlined",
+      "source": "source/open_in_new.svg",
+      "commit": "10ecc14790612ca8fd164e3f4ffe9c16fc50d5b7",
+      "upstreamPath": "symbols/web/open_in_new/materialsymbolsoutlined/open_in_new_24px.svg",
+      "sha256": "8b464b3779cc1d22fe0a84d722d6bc0f7fb425e7dafa46298636d376a3808458",
+      "modified": true
+    },
+    {
+      "name": "refresh",
+      "variant": "outlined",
+      "source": "source/refresh.svg",
+      "commit": "10ecc14790612ca8fd164e3f4ffe9c16fc50d5b7",
+      "upstreamPath": "symbols/web/refresh/materialsymbolsoutlined/refresh_24px.svg",
+      "sha256": "e56d7ee330abd6d410cca7778419c524cebacf300c3b6e1b97ca9d0f3c3c1f7c",
+      "modified": true
+    },
+    {
+      "name": "remove",
+      "variant": "outlined",
+      "source": "source/remove.svg",
+      "commit": "10ecc14790612ca8fd164e3f4ffe9c16fc50d5b7",
+      "upstreamPath": "symbols/web/remove/materialsymbolsoutlined/remove_24px.svg",
+      "sha256": "82ba658d7b843721be92e7a5debbe5d31aa8a47b8dcae85aaa666b83a0d772f6",
+      "modified": true
+    },
+    {
+      "name": "schedule",
+      "variant": "outlined",
+      "source": "source/schedule.svg",
+      "commit": "10ecc14790612ca8fd164e3f4ffe9c16fc50d5b7",
+      "upstreamPath": "symbols/web/schedule/materialsymbolsoutlined/schedule_24px.svg",
+      "sha256": "6b6606472e4d807e4b2afc8cd667a48fa634341d44487580a7b350f8dd790170",
+      "modified": true
+    },
+    {
+      "name": "schedule",
+      "variant": "fill",
+      "source": "source/schedule_fill1.svg",
+      "commit": "10ecc14790612ca8fd164e3f4ffe9c16fc50d5b7",
+      "upstreamPath": "symbols/web/schedule/materialsymbolsoutlined/schedule_fill1_24px.svg",
+      "sha256": "a5221277f18639716c7a9013526e53d0cb9bfb6e4b79d8231b764186fd40867f",
+      "modified": true
+    },
+    {
+      "name": "search",
+      "variant": "outlined",
+      "source": "source/search.svg",
+      "commit": "10ecc14790612ca8fd164e3f4ffe9c16fc50d5b7",
+      "upstreamPath": "symbols/web/search/materialsymbolsoutlined/search_24px.svg",
+      "sha256": "46d4ab85eba6eb4fe7c9a9a4c4db2fdf8fa9cc74c1f398ac72e7d872d490dd4c",
+      "modified": true
+    },
+    {
+      "name": "settings",
+      "variant": "outlined",
+      "source": "source/settings.svg",
+      "commit": "10ecc14790612ca8fd164e3f4ffe9c16fc50d5b7",
+      "upstreamPath": "symbols/web/settings/materialsymbolsoutlined/settings_24px.svg",
+      "sha256": "6aebb4a88b40a5bf1ce378ca532e4a885aedc402a0574562c6ed4ded03360fd2",
+      "modified": true
+    },
+    {
+      "name": "share",
+      "variant": "outlined",
+      "source": "source/share.svg",
+      "commit": "10ecc14790612ca8fd164e3f4ffe9c16fc50d5b7",
+      "upstreamPath": "symbols/web/share/materialsymbolsoutlined/share_24px.svg",
+      "sha256": "a117c58801f1690ef8bc642fa9ce135d44f36c5c36e158f05891e462ff204e24",
+      "modified": true
+    },
+    {
+      "name": "star",
+      "variant": "outlined",
+      "source": "source/star.svg",
+      "commit": "10ecc14790612ca8fd164e3f4ffe9c16fc50d5b7",
+      "upstreamPath": "symbols/web/star/materialsymbolsoutlined/star_24px.svg",
+      "sha256": "c08437af20cb85cbd5f0a4c901f63476c2f717b37ba07ad546315ef514d317d2",
+      "modified": true
+    },
+    {
+      "name": "star",
+      "variant": "fill",
+      "source": "source/star_fill1.svg",
+      "commit": "10ecc14790612ca8fd164e3f4ffe9c16fc50d5b7",
+      "upstreamPath": "symbols/web/star/materialsymbolsoutlined/star_fill1_24px.svg",
+      "sha256": "de38d3df08eed293ef1d64c331c32dfa56512116d85ca213be2c1e5aa92a9f9f",
+      "modified": true
+    },
+    {
+      "name": "today",
+      "variant": "outlined",
+      "source": "source/today.svg",
+      "commit": "10ecc14790612ca8fd164e3f4ffe9c16fc50d5b7",
+      "upstreamPath": "symbols/web/today/materialsymbolsoutlined/today_24px.svg",
+      "sha256": "ab530c284ff5c0522e0c6f47389b598f36dd269ef7b5556bdfdc9c1aa6af5d81",
+      "modified": true
+    },
+    {
+      "name": "today",
+      "variant": "fill",
+      "source": "source/today_fill1.svg",
+      "commit": "10ecc14790612ca8fd164e3f4ffe9c16fc50d5b7",
+      "upstreamPath": "symbols/web/today/materialsymbolsoutlined/today_fill1_24px.svg",
+      "sha256": "6f5963f27165d8ea0286fecfe5d16152898174c004d723260a01e6b3d9dfeae1",
+      "modified": true
+    },
+    {
+      "name": "travel_explore",
+      "variant": "outlined",
+      "source": "source/travel_explore.svg",
+      "commit": "10ecc14790612ca8fd164e3f4ffe9c16fc50d5b7",
+      "upstreamPath": "symbols/web/travel_explore/materialsymbolsoutlined/travel_explore_24px.svg",
+      "sha256": "367669b7aa307f50162769d29b4bac2038262decfd248ca877785acc9a315dc0",
+      "modified": true
+    },
+    {
+      "name": "tune",
+      "variant": "outlined",
+      "source": "source/tune.svg",
+      "commit": "10ecc14790612ca8fd164e3f4ffe9c16fc50d5b7",
+      "upstreamPath": "symbols/web/tune/materialsymbolsoutlined/tune_24px.svg",
+      "sha256": "b1a4320c966b3f7c421bf3dad47cabdb1ac8a18c1dfff1d8a51236beb2aa697e",
+      "modified": true
+    },
+    {
+      "name": "visibility_off",
+      "variant": "outlined",
+      "source": "source/visibility_off.svg",
+      "commit": "10ecc14790612ca8fd164e3f4ffe9c16fc50d5b7",
+      "upstreamPath": "symbols/web/visibility_off/materialsymbolsoutlined/visibility_off_24px.svg",
+      "sha256": "3e59e535535441d5965efcd76011d0d9fca1df3b1ac3a065d4ce0aa9d6df6a87",
+      "modified": true
+    }
+  ]
+}

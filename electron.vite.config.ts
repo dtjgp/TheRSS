@@ -24,6 +24,13 @@ export default defineConfig({
         '@shared': resolve('src/shared')
       }
     },
-    plugins: [react()]
+    plugins: [react()],
+    build: {
+      rollupOptions: {
+        input: { unified: resolve('src/renderer/unified.html') }
+      },
+      // The bundled font stays a separate file; other assets keep the default size limit.
+      assetsInlineLimit: (file) => (file.endsWith('.woff2') ? false : undefined)
+    }
   }
 })

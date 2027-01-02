@@ -1,0 +1,131 @@
+/*
+ * This file is loaded before the styles of the whole interface, so a rule that changes one of them
+ * needs a more exact selector.
+ */
+.tr-model-form {
+  display: grid;
+  gap: 8px;
+  padding-top: 12px;
+}
+
+.tr-model-form .tr-model-input {
+  width: 100%;
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--tr-border);
+  border-radius: 8px;
+  background: var(--tr-surface);
+}
+
+.tr-model-form textarea.tr-model-input {
+  height: auto;
+  min-height: 120px;
+  padding: 8px 12px;
+  line-height: 20px;
+  resize: vertical;
+}
+
+.tr-model-form .tr-model-input:focus-visible {
+  outline: 2px solid var(--tr-accent);
+  outline-offset: -1px;
+}
+
+.tr-model-form .tr-model-input[aria-invalid] {
+  border-color: var(--tr-error);
+}
+
+.tr-setting .tr-model-count {
+  font-variant-numeric: tabular-nums;
+}
+
+.tr-setting .tr-model-problem {
+  color: var(--tr-error);
+}
+
+.tr-model-problem:empty {
+  display: none;
+}
+
+.tr-model-state {
+  color: var(--tr-text-2);
+  font-size: 13px;
+}
+
+.tr-model-stored {
+  padding: 12px;
+  border-radius: 8px;
+  background: var(--tr-field);
+  overflow-wrap: anywhere;
+}
+
+.tr-setting .tr-model-stored p + p {
+  max-height: 160px;
+  overflow: auto;
+  color: var(--tr-text-1);
+  white-space: pre-wrap;
+}
+
+.tr-model-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+/* As the other controls: a short wait does not change the looks. */
+.tr-model-actions .tr-button[aria-disabled='true'] {
+  opacity: 0.4;
+  cursor: default;
+  transition: opacity 0s 0.25s;
+}
+
+.tr-model-field {
+  display: grid;
+  gap: 4px;
+  max-width: 560px;
+}
+
+.tr-model-name {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--tr-text-2);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.tr-model-name [role='status'] {
+  color: var(--tr-text-3);
+  font-weight: 400;
+}
+
+.tr-model-field .tr-select {
+  justify-self: start;
+  height: 40px;
+}
+
+.tr-setting .tr-model-result {
+  color: var(--tr-text-1);
+}
+
+.tr-model-stored dl {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 4px 16px;
+  margin: 8px 0 0;
+  font-size: 13px;
+}
+
+.tr-model-stored dt {
+  color: var(--tr-text-3);
+}
+
+.tr-model-stored dd {
+  margin: 0;
+}
+
+/* A status without a text stays for screen readers, but takes no line of the form. */
+.tr-model-form > [role='status']:empty {
+  align-self: start;
+  margin-top: -8px;
+}

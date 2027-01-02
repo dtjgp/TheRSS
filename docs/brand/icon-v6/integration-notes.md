@@ -34,9 +34,9 @@ Restore `assets/brand/therss-icon-v5.png` to `build/icon.png`, rerun `npm run pa
 - `CFBundleIconFile = icon.icns`; `Contents/Resources/icon.icns` is present; `Assets.car` is absent as expected for the PNG/ICNS path.
 - `npm run smoke:package` passed against the packaged executable with isolated fixture data after updating the reviewed Discover-heading smoke oracle.
 - The selected-icon revision required `npm run install:local -- --force` because `app.asar` was intentionally unchanged and the installer correctly rejected a non-forced identical-code replacement.
-- The recoverable selected-icon replacement of `/Users/dtjgp/Applications/TheRSS Dev.app` completed successfully.
-- Previous app: `/Users/dtjgp/Applications/TheRSS Dev.backup-2026-09-01T10-31-16-585Z.app`
-- Database backup: `/Users/dtjgp/Library/Application Support/therss/backups/therss-2026-09-01T10-31-16-585Z.sqlite`; immutable read-only `PRAGMA integrity_check` returned `ok`.
-- Install receipt: `/Users/dtjgp/Library/Application Support/therss/install-receipts/install-2026-09-01T10-31-16-585Z.json`
+- The recoverable selected-icon replacement of `~/Applications/TheRSS Dev.app` completed successfully.
+- Previous app: `~/Applications/TheRSS Dev.backup-2026-09-01T10-31-16-585Z.app`
+- Database backup: `~/Library/Application Support/therss/backups/therss-2026-09-01T10-31-16-585Z.sqlite`; immutable read-only `PRAGMA integrity_check` returned `ok`.
+- Install receipt: `~/Library/Application Support/therss/install-receipts/install-2026-09-01T10-31-16-585Z.json`
 - Installed and release `app.asar` hashes match; installed and release `icon.icns` hashes match.
 - Post-install fixture smoke passed against the installed executable.

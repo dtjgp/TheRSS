@@ -147,7 +147,9 @@ describe('DiscoverService', () => {
     })
     expect(Object.keys(result.sourceOutcomes)).toEqual(DISCOVER_SOURCE_IDS)
     expect(result.items[0]?.reasons.length).toBeGreaterThan(0)
-    expect(repository.saveDiscoverSnapshot).toHaveBeenCalledWith(result)
+    expect(repository.saveDiscoverSnapshot).toHaveBeenCalledWith(result, {
+      sources: ['arxiv', 'github']
+    })
   })
 
   it('keeps successful results and reports a partial source failure', async () => {
@@ -570,12 +572,13 @@ describe('DiscoverService', () => {
     expect(result.items[0]?.id).toBe(cjkMatch.id)
   })
 
-  it('deduplicates equivalent URLs across sources before reporting counts', async () => {
+  it.each([
+    { url: 'https://arxiv.org/abs/2608.00001?utm_source=feed', title: 'A title of the feed' },
+    { url: 'https://example.org/a-copy' }
+  ])('keeps and counts only the arXiv result of a paper that is also at $url', async (copy) => {
     const duplicate = item({
-      id: 'folo:302:paper:duplicate',
-      source: 'folo:302',
-      externalId: 'duplicate',
-      url: 'https://arxiv.org/abs/2608.00001?utm_source=feed',
+      ...{ id: 'folo:302:paper:duplicate', source: 'folo:302', externalId: 'duplicate' },
+      ...copy,
       categories: []
     })
     const { service } = setup({
@@ -589,7 +592,8 @@ describe('DiscoverService', () => {
       sources: ['arxiv', 'folo:302']
     })
 
-    expect(result.items).toHaveLength(1)
+    expect(result.items.map(({ id }) => id)).toEqual(['arxiv:2608.00001'])
+    expect(result.sourceOutcomes['folo:302']?.status).toBe('no_results')
     expect(result.counts.total).toBe(1)
     expect(Object.values(result.counts.bySource).reduce((sum, count) => sum + count, 0)).toBe(1)
     expect(

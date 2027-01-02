@@ -36,8 +36,3 @@ export function sourceCatalogEntry(source: DiscoverySource): SourceCatalogEntry 
 export function sourceDisplayName(source: DiscoverySource): string {
   return SOURCE_ENTRY_BY_ID.get(source)?.name ?? source
 }
-
-export function sourceStyleToken(source: DiscoverySource): string {
-  if (source === 'arxiv' || source === 'github') return source
-  return `source-${source.slice('folo:'.length)}`
-}

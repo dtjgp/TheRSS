@@ -6,9 +6,6 @@ export const llmWikiArxivIdSchema = z
   .max(40)
   .regex(/^\d{4}\.\d{4,5}(?:v[1-9]\d*)?$/u)
   .transform((id) => id.replace(/v\d+$/u, ''))
-export const llmWikiStatusRequestSchema = z
-  .object({ arxivId: llmWikiArxivIdSchema, refresh: z.boolean().optional() })
-  .strict()
 export const llmWikiLibraryStatusSchema = z
   .object({
     arxivId: llmWikiArxivIdSchema,
@@ -21,7 +18,6 @@ export const llmWikiLibraryStatusSchema = z
     reason: z.string().max(500).nullable()
   })
   .strict()
-export type LlmWikiStatusRequest = z.input<typeof llmWikiStatusRequestSchema>
 export type LlmWikiLibraryStatus = z.infer<typeof llmWikiLibraryStatusSchema>
 
 export const LLM_WIKI_BATCH_MAX_IDS = 200

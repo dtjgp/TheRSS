@@ -5,12 +5,16 @@ import { discoverPersonalizationPromptSchema } from '../../shared/personalizatio
 import type { LocalAgentAnalysisResponse } from '../agents/localAgentService'
 import type { ModelAnalysisResponse } from '../models/modelGateway'
 import type { ModelExecutionProfile } from '../models/providerService'
+import type { StillWanted } from '../stillWanted'
 import { parseDiscoverPlan } from './discoverPlan'
 
 export const DISCOVER_PROMPT_VERSION = 'semantic-discover-v3'
 
 interface DiscoverPlannerDependencies {
-  readonly getModelProfile: () => ModelExecutionProfile | Promise<ModelExecutionProfile>
+  /** Reading a key can also encrypt it again, which is a write. */
+  readonly getModelProfile: (
+    stillWanted?: StillWanted
+  ) => ModelExecutionProfile | Promise<ModelExecutionProfile>
   readonly getPersonalizationPrompt?: () => string | null
   readonly planWithModel: (
     prompt: string,
@@ -120,7 +124,12 @@ export class DiscoverPlannerService {
     this.#dependencies = dependencies
   }
 
-  async plan(request: DiscoverSearchRequest, now = new Date(), signal?: AbortSignal) {
+  async plan(
+    request: DiscoverSearchRequest,
+    now = new Date(),
+    signal?: AbortSignal,
+    stillWanted?: StillWanted
+  ) {
     const personalizationPrompt = this.#dependencies.getPersonalizationPrompt?.() ?? null
     const prompt = buildDiscoverPlannerPrompt(request, personalizationPrompt)
     let response: ModelAnalysisResponse | LocalAgentAnalysisResponse
@@ -129,7 +138,7 @@ export class DiscoverPlannerService {
     let model: string
 
     if (request.runner === 'model-provider') {
-      const profile = await this.#dependencies.getModelProfile()
+      const profile = await this.#dependencies.getModelProfile(stillWanted)
       response = signal
         ? await this.#dependencies.planWithModel(prompt, profile, signal)
         : await this.#dependencies.planWithModel(prompt, profile)

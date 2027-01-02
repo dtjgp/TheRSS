@@ -2,6 +2,7 @@ import { z } from 'zod'
 import type { GitHubInterest } from '../../interests/interestProfile'
 import { readBoundedText } from '../../security/boundedResponse'
 import type { DiscoveryItem } from '../../../shared/discovery'
+import { bearerHeader } from '../bearerHeader'
 import { buildGitHubRadarQueries } from './githubQuery'
 
 const GITHUB_SEARCH_ENDPOINT = 'https://api.github.com/search/repositories'
@@ -72,9 +73,9 @@ export async function fetchGitHubRadarItems(
   const headers: Record<string, string> = {
     Accept: 'application/vnd.github+json',
     'User-Agent': 'TheRSS/0.1',
-    'X-GitHub-Api-Version': '2022-11-28'
+    'X-GitHub-Api-Version': '2022-11-28',
+    ...bearerHeader('GitHub', options.token)
   }
-  if (options.token?.trim()) headers.Authorization = `Bearer ${options.token.trim()}`
 
   const uniqueItems = new Map<string, DiscoveryItem>()
   for (const query of queries) {

@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
-import { createReadStream, existsSync } from 'node:fs'
+import { createReadStream, existsSync, lstatSync, realpathSync } from 'node:fs'
 import {
   lstat,
   mkdir,
@@ -13,8 +13,11 @@ import {
   writeFile
 } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
-import { platform } from 'node:process'
+import process, { platform } from 'node:process'
+import { isDeepStrictEqual } from 'node:util'
 import Database from 'better-sqlite3'
+import { preparePrivateFolder, requireFreeName } from '../src/core/storage/library/privateFolder.ts'
+import { DEFAULT_PACKAGE, packageIdentity } from './package-identity.mjs'
 
 function asarPath(applicationPath) {
   return join(applicationPath, 'Contents', 'Resources', 'app.asar')
@@ -26,7 +29,8 @@ async function sha256File(path) {
   return hash.digest('hex')
 }
 
-async function bundleFingerprint(applicationPath) {
+/** Covers every file, link and right of an application. A receipt has the one that it installed. */
+export async function bundleFingerprint(applicationPath) {
   const hash = createHash('sha256')
   const visit = async (relative) => {
     const path = join(applicationPath, relative),
@@ -41,6 +45,19 @@ async function bundleFingerprint(applicationPath) {
   }
   await visit('')
   return hash.digest('hex')
+}
+
+/** `--expect` names the one package that was checked before. Everything else is refused. */
+export function installerArguments(given) {
+  const expected = given.filter((argument) => argument.startsWith('--expect'))
+  const fingerprint = /^--expect=([0-9a-f]{64})$/u.exec(expected[0] ?? '')?.[1]
+  const isKnown = given.every((argument) => argument === '--force' || expected.includes(argument))
+  if (!isKnown || expected.length > 1 || (expected.length === 1 && !fingerprint))
+    throw new Error(`Unsupported installer argument: ${given.join(' ')}`)
+  return {
+    force: given.includes('--force'),
+    ...(fingerprint ? { expectedFingerprint: fingerprint } : {})
+  }
 }
 
 function defaultIsAppRunning(applicationPath) {
@@ -58,6 +75,24 @@ async function assertDirectoryApplication(path, label) {
     throw new Error(`${label} must be a non-symbolic-link directory`)
   }
   if (!existsSync(asarPath(path))) throw new Error(`${label} has no app.asar: ${path}`)
+}
+
+/**
+ * Only the default package may replace the installed application. The start of the application
+ * refuses a package with a sign of the test package, so such an installation would not open.
+ */
+function assertDefaultPackage(applicationPath) {
+  let identity = null
+  try {
+    identity = packageIdentity(applicationPath)
+  } catch {
+    // An identity that cannot be read is not the one of the default package.
+  }
+  if (!isDeepStrictEqual(identity, DEFAULT_PACKAGE))
+    throw new Error(
+      'This is not the default package. The test package, or a package whose identity cannot be ' +
+        'read, cannot replace the installed application'
+    )
 }
 
 async function assertFrameworkIntegrity(applicationPath) {
@@ -79,31 +114,131 @@ async function assertFrameworkIntegrity(applicationPath) {
   }
 }
 
-function assertDatabase(databasePath, databaseWasPresent) {
-  if (!databaseWasPresent) return
-  if (!existsSync(databasePath)) {
-    throw new Error('The existing TheRSS database disappeared during installation')
-  }
-  const database = new Database(databasePath, { readonly: true, fileMustExist: true })
+const isOwn = (stat) => stat.uid === BigInt(process.getuid?.() ?? 0)
+const isSameFile = (one, other) => one.dev === other.dev && one.ino === other.ino
+
+function statOwnFile(path) {
+  const stat = lstatSync(path, { bigint: true, throwIfNoEntry: false })
+  if (stat && (!stat.isFile() || !isOwn(stat) || stat.nlink !== 1n))
+    throw new Error(`${path} is not a separate regular file of the current user`)
+  return stat ?? null
+}
+
+/** As the start of the application, which would refuse such a folder after the replacement. */
+function assertDataFolder(path) {
+  const stat = lstatSync(path, { bigint: true })
+  if (!stat.isDirectory() || !isOwn(stat) || realpathSync(path) !== path)
+    throw new Error(`${path} is not a real folder of the current user`)
+}
+
+/** Null when there is no database. SQLite would also read the files beside it. */
+function inspectDatabase(databasePath) {
+  const database = statOwnFile(databasePath)
+  const beside = ['-wal', '-shm', '-journal'].map((suffix) => statOwnFile(databasePath + suffix))
+  if (!database && beside.some(Boolean))
+    throw new Error(`The database of the current user is missing beside its log: ${databasePath}`)
+  return database
+}
+
+function assertIntact(path, message) {
+  const database = new Database(path, { readonly: true, fileMustExist: true })
   try {
-    if (database.pragma('integrity_check', { simple: true }) !== 'ok') {
-      throw new Error('The existing TheRSS database failed its installation integrity check')
-    }
+    if (database.pragma('integrity_check', { simple: true }) !== 'ok') throw new Error(message)
   } finally {
     database.close()
   }
 }
 
-async function backupDatabase(databasePath, timestamp, databaseWasPresent) {
-  if (!databaseWasPresent) return null
-  const backupDirectory = join(dirname(databasePath), 'backups')
-  const backupPath = join(backupDirectory, `therss-${timestamp}.sqlite`)
-  await mkdir(backupDirectory, { recursive: true })
+/** `known` is the file of the first look, or null when there was none. Then none may arrive. */
+function assertDatabase(databasePath, known) {
+  if (!known) {
+    if (inspectDatabase(databasePath))
+      throw new Error('A TheRSS database appeared during installation; install again')
+    return
+  }
+  if (!existsSync(databasePath)) {
+    throw new Error('The existing TheRSS database disappeared during installation')
+  }
+  if (!isSameFile(inspectDatabase(databasePath), known))
+    throw new Error('The existing TheRSS database was replaced during installation')
+  assertIntact(databasePath, 'The existing TheRSS database failed its installation integrity check')
+}
+
+/** The number of rows of every table. */
+function rowCounts(path) {
+  const database = new Database(path, { readonly: true, fileMustExist: true })
+  try {
+    const names = database
+      .prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name")
+      .pluck()
+      .all()
+    return names.map((name) => [
+      name,
+      database
+        .prepare(`SELECT count(*) FROM "${name.replaceAll('"', '""')}"`)
+        .pluck()
+        .get()
+    ])
+  } finally {
+    database.close()
+  }
+}
+
+/** The online backup of SQLite, which includes what is committed but only in the log. */
+async function defaultCopyDatabase(databasePath, backupPath) {
   const database = new Database(databasePath, { readonly: true, fileMustExist: true })
   try {
     await database.backup(backupPath)
   } finally {
     database.close()
+  }
+  // Without the log mode of the original, no reader makes other files beside the backup.
+  const backup = new Database(backupPath, { fileMustExist: true })
+  try {
+    backup.pragma('journal_mode = DELETE')
+  } finally {
+    backup.close()
+  }
+}
+
+/**
+ * The only way back from the first migration of an old database, so it is complete and checked
+ * before anything is replaced. No backup is removed, also none that failed.
+ */
+async function backupDatabase({ copyDatabase, databasePath, timestamp }) {
+  const backupDirectory = join(dirname(databasePath), 'backups')
+  const backupPath = join(backupDirectory, `therss-${timestamp}.sqlite`)
+  const folder = preparePrivateFolder(backupDirectory)
+  requireFreeName(backupPath)
+  let file
+  try {
+    file = await open(backupPath, 'wx', 0o600)
+  } catch (error) {
+    if (error?.code !== 'EEXIST') throw error
+    throw new Error(`A database backup already exists: ${backupPath}`, { cause: error })
+  }
+  let created
+  try {
+    created = await file.stat({ bigint: true })
+  } finally {
+    await file.close()
+  }
+  await copyDatabase(databasePath, backupPath)
+
+  folder.check()
+  const stored = statOwnFile(backupPath)
+  if (!stored || !isSameFile(stored, created) || (stored.mode & 0o777n) !== 0o600n)
+    throw new Error('The database backup was replaced')
+  assertIntact(backupPath, 'The database backup is damaged')
+  if (!isDeepStrictEqual(rowCounts(backupPath), rowCounts(databasePath)))
+    throw new Error('The database backup is not complete')
+  for (const path of [backupPath, backupDirectory]) {
+    const handle = await open(path, 'r')
+    try {
+      await handle.sync()
+    } finally {
+      await handle.close()
+    }
   }
   return backupPath
 }
@@ -148,21 +283,49 @@ async function acquireInstallLock(lockPath, processId, timestamp) {
   }
 }
 
-async function rollbackReplacement({ applicationsDirectory, previousApp, targetApp, timestamp }) {
-  if (!existsSync(targetApp)) return
-  const failedApp = join(applicationsDirectory, `TheRSS Dev.failed-${timestamp}.app`)
-  await rename(targetApp, failedApp)
-  if (previousApp && existsSync(previousApp)) await rename(previousApp, targetApp)
+/**
+ * Written before anything moves. Without a receipt, only this fingerprint says which application is
+ * the old one. It is null for a first installation. The longer text covers the earlier one.
+ */
+async function recordPreviousApplication(lockHandle, { pid, startedAt, previousBundleSha256 }) {
+  await lockHandle.write(`${JSON.stringify({ pid, startedAt, previousBundleSha256 })}\n`, 0)
+  await lockHandle.sync()
+}
+
+/** The old application gets its name back. A new one is kept under another name. */
+async function restoreApplication({
+  applicationsDirectory,
+  previousApp,
+  renameApp,
+  targetApp,
+  targetReplaced,
+  timestamp
+}) {
+  if (targetReplaced && existsSync(targetApp))
+    await renameApp(targetApp, join(applicationsDirectory, `TheRSS Dev.failed-${timestamp}.app`))
+  if (previousApp && existsSync(previousApp)) await renameApp(previousApp, targetApp)
+}
+
+/** The first error stays the message, unless the user must first bring an application back. */
+function installationError({ error, isLost, previousApp, problems }) {
+  if (!isLost && problems.length === 0) return error
+  const message = isLost
+    ? `The installation failed, and the previous application is not confirmed to be back in its place. It was moved to: ${previousApp}`
+    : `The installation failed, and so did a step after it: ${error.message}`
+  return new Error(message, { cause: new AggregateError([error, ...problems]) })
 }
 
 export async function installLocalBeta({
   applicationsDirectory,
   applicationVersion,
   copyApp = defaultCopyApp,
+  copyDatabase = defaultCopyDatabase,
   databasePath,
+  expectedFingerprint,
   force = false,
   isAppRunning = defaultIsAppRunning,
   processId,
+  renameApp = rename,
   sourceApp,
   timestamp
 }) {
@@ -173,35 +336,53 @@ export async function installLocalBeta({
     throw new Error('Refusing to install outside the exact TheRSS Dev.app target')
   }
   await assertDirectoryApplication(sourceApp, 'Packaged application')
+  assertDefaultPackage(sourceApp)
   if (existsSync(targetApp)) await assertDirectoryApplication(targetApp, 'Installed application')
   if (existsSync(targetApp) && isAppRunning(targetApp))
     throw new Error('Quit TheRSS Dev before installing; the running application was not replaced')
 
   await mkdir(applicationsDirectory, { recursive: true })
   const supportDirectory = dirname(databasePath)
-  await mkdir(supportDirectory, { recursive: true })
+  await mkdir(supportDirectory, { recursive: true, mode: 0o700 })
+  assertDataFolder(supportDirectory)
   const lockPath = join(supportDirectory, 'install.lock')
   const lockHandle = await acquireInstallLock(lockPath, processId, timestamp)
 
+  // The lock says when this installation began, and stays when only the user can go on.
+  const releaseLock = async ({ keep }) => {
+    await lockHandle.close()
+    if (!keep) await unlink(lockPath)
+  }
+
+  let receipt
   let previousApp = null
+  let previousIdentity = null
+  let isPreviousKnown = true
   let targetReplaced = false
   let stagingCreated = false
   try {
     await assertNoTemporaryInstall(applicationsDirectory)
     const sourceAsarSha256 = await sha256File(asarPath(sourceApp))
     const sourceBundleSha256 = await bundleFingerprint(sourceApp)
-    if (existsSync(targetApp)) {
-      const installedBeforeSha256 = await bundleFingerprint(targetApp)
-      if (!force && sourceBundleSha256 === installedBeforeSha256) {
-        throw new Error(
-          'The installed TheRSS Dev.app already matches the packaged release; use --force to reinstall'
-        )
-      }
+    if (expectedFingerprint !== undefined && sourceBundleSha256 !== expectedFingerprint)
+      throw new Error(
+        `The packaged application has another fingerprint than the expected one: ${sourceBundleSha256}`
+      )
+    const previousBundleSha256 = existsSync(targetApp) ? await bundleFingerprint(targetApp) : null
+    if (!force && sourceBundleSha256 === previousBundleSha256) {
+      throw new Error(
+        'The installed TheRSS Dev.app already matches the packaged release; use --force to reinstall'
+      )
     }
+    await recordPreviousApplication(lockHandle, {
+      ...{ pid: processId, startedAt: timestamp, previousBundleSha256 }
+    })
 
-    const databaseWasPresent = existsSync(databasePath)
-    assertDatabase(databasePath, databaseWasPresent)
-    const databaseBackup = await backupDatabase(databasePath, timestamp, databaseWasPresent)
+    const database = inspectDatabase(databasePath)
+    assertDatabase(databasePath, database)
+    const databaseBackup = database
+      ? await backupDatabase({ copyDatabase, databasePath, timestamp })
+      : null
 
     await mkdir(stagingDirectory)
     stagingCreated = true
@@ -210,19 +391,25 @@ export async function installLocalBeta({
     await assertFrameworkIntegrity(temporaryApp)
     if ((await bundleFingerprint(temporaryApp)) !== sourceBundleSha256)
       throw new Error('Copied application bundle does not match the packaged release')
-    assertDatabase(databasePath, databaseWasPresent)
+    assertDatabase(databasePath, database)
 
-    if (existsSync(targetApp)) {
+    // Copying takes time. Only the application that the lock names may be moved.
+    const presentSha256 = existsSync(targetApp) ? await bundleFingerprint(targetApp) : null
+    if (presentSha256 !== previousBundleSha256)
+      throw new Error('The installed TheRSS Dev.app changed during installation; install again')
+    if (previousBundleSha256 !== null) {
       if (isAppRunning(targetApp))
         throw new Error(
           'Quit TheRSS Dev before installing; the running application was not replaced'
         )
-      previousApp = join(applicationsDirectory, `TheRSS Dev.backup-${timestamp}.app`)
-      if (existsSync(previousApp)) throw new Error(`App backup already exists: ${previousApp}`)
-      await rename(targetApp, previousApp)
+      const keptApp = join(applicationsDirectory, `TheRSS Dev.backup-${timestamp}.app`)
+      if (existsSync(keptApp)) throw new Error(`App backup already exists: ${keptApp}`)
+      previousIdentity = lstatSync(targetApp, { bigint: true })
+      previousApp = keptApp
+      await renameApp(targetApp, keptApp)
     }
 
-    await rename(temporaryApp, targetApp)
+    await renameApp(temporaryApp, targetApp)
     targetReplaced = true
     await rm(stagingDirectory, { recursive: true })
     stagingCreated = false
@@ -233,21 +420,29 @@ export async function installLocalBeta({
     }
     if (installedBundleSha256 !== sourceBundleSha256)
       throw new Error('Installed application bundle does not match the packaged release')
-    assertDatabase(databasePath, databaseWasPresent)
+    assertDatabase(databasePath, database)
+    if (previousApp) {
+      // Until this is answered nobody knows which application is the old one, so nothing moves.
+      isPreviousKnown = false
+      if ((await bundleFingerprint(previousApp)) !== previousBundleSha256)
+        throw new Error('The retained application is not the one that the lock names')
+      isPreviousKnown = true
+    }
 
     const receiptDirectory = join(supportDirectory, 'install-receipts')
     const receiptPath = join(receiptDirectory, `install-${timestamp}.json`)
     await mkdir(receiptDirectory, { recursive: true })
-    const receipt = {
+    receipt = {
       schemaVersion: 1,
       status: 'completed',
       applicationVersion,
       completedAt: timestamp,
       targetApp,
       previousApp,
+      previousBundleSha256,
       databasePath,
       databaseBackup,
-      databasePreserved: databaseWasPresent,
+      databasePreserved: database !== null,
       sourceAsarSha256,
       installedAsarSha256,
       sourceBundleSha256,
@@ -255,16 +450,32 @@ export async function installLocalBeta({
       receiptPath
     }
     await writeFile(receiptPath, `${JSON.stringify(receipt, null, 2)}\n`, { flag: 'wx' })
-    return receipt
   } catch (error) {
-    if (targetReplaced) {
-      await rollbackReplacement({ applicationsDirectory, previousApp, targetApp, timestamp })
+    const problems = []
+    const attempt = async (run) => {
+      try {
+        await run()
+      } catch (problem) {
+        problems.push(problem)
+      }
     }
-    if (stagingCreated && existsSync(stagingDirectory))
-      await rm(stagingDirectory, { recursive: true })
-    throw error
-  } finally {
-    await lockHandle.close()
-    await unlink(lockPath)
+    if (isPreviousKnown)
+      await attempt(() =>
+        restoreApplication({
+          ...{ applicationsDirectory, previousApp, renameApp, targetApp, targetReplaced, timestamp }
+        })
+      )
+    // Only the same folder in its place is the old application. The new one can still be there.
+    let isLost = previousApp !== null
+    if (isLost)
+      await attempt(() => {
+        const stat = lstatSync(targetApp, { bigint: true, throwIfNoEntry: false })
+        isLost = !stat || !isSameFile(stat, previousIdentity)
+      })
+    if (stagingCreated) await attempt(() => rm(stagingDirectory, { recursive: true }))
+    await attempt(() => releaseLock({ keep: isLost }))
+    throw installationError({ error, isLost, previousApp, problems })
   }
+  await releaseLock({ keep: false })
+  return receipt
 }

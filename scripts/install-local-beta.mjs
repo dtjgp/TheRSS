@@ -4,12 +4,14 @@ import { homedir, arch } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { argv, pid, platform } from 'node:process'
 import { fileURLToPath } from 'node:url'
-import { installLocalBeta } from './local-beta-installer.mjs'
+import { installLocalBeta, installerArguments } from './local-beta-installer.mjs'
 import { macDatabasePath } from './local-beta-paths.mjs'
 
 if (platform !== 'darwin') {
   throw new Error('The local beta installer currently supports macOS only')
 }
+
+const chosen = installerArguments(argv.slice(2))
 
 const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const packageMetadata = JSON.parse(await readFile(join(projectRoot, 'package.json'), 'utf8'))
@@ -20,18 +22,12 @@ const packageArchitecture = arch() === 'arm64' ? 'arm64' : 'x64'
 const sourceApp = join(projectRoot, 'release', `mac-${packageArchitecture}`, 'TheRSS.app')
 const applicationsDirectory = join(homedir(), 'Applications')
 const timestamp = new Date().toISOString().replaceAll(/[:.]/g, '-')
-const cliArguments = argv.slice(2)
-if (cliArguments.some((argument) => argument !== '--force')) {
-  throw new Error(`Unsupported installer argument: ${cliArguments.join(' ')}`)
-}
-const force = cliArguments.includes('--force')
-
 const databasePath = macDatabasePath(homedir(), packageMetadata.name)
 const receipt = await installLocalBeta({
+  ...chosen,
   applicationsDirectory,
   applicationVersion: packageMetadata.version,
   databasePath,
-  force,
   processId: pid,
   sourceApp,
   timestamp
@@ -40,5 +36,6 @@ const receipt = await installLocalBeta({
 log(`Installed: ${receipt.targetApp}`)
 if (receipt.previousApp) log(`Previous app retained: ${receipt.previousApp}`)
 if (receipt.databaseBackup) log(`Database backup: ${receipt.databaseBackup}`)
+log(`Application fingerprint: ${receipt.installedBundleSha256}`)
 log(`Install receipt: ${receipt.receiptPath}`)
 log('Open TheRSS Dev.app from ~/Applications. No Apple Developer membership is required.')

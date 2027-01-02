@@ -1,0 +1,235 @@
+/* The styles of the statistics page. Step M4-1 owns this file. */
+.tr-statistics > :is(.tr-numbers, .tr-numbers-total, .tr-numbers-part) {
+  max-width: 860px;
+  margin-right: 24px;
+  margin-left: 24px;
+}
+
+.tr-page-header .tr-numbers-problem {
+  color: var(--tr-error);
+}
+
+.tr-numbers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 48px;
+  margin-top: 20px;
+}
+
+.tr-numbers > div {
+  display: flex;
+  flex-direction: column-reverse;
+}
+
+.tr-numbers dt,
+.tr-numbers-total,
+.tr-numbers-part > p {
+  color: var(--tr-text-3);
+  font-size: 13px;
+}
+
+.tr-numbers dd {
+  font-size: 28px;
+  font-variant-numeric: tabular-nums;
+  line-height: 36px;
+}
+
+.tr-numbers-total {
+  margin-top: 8px;
+  font-variant-numeric: tabular-nums;
+}
+
+.tr-numbers-part {
+  margin-top: 32px;
+}
+
+.tr-numbers-part:last-child {
+  padding-bottom: 32px;
+}
+
+.tr-numbers-part h2 {
+  margin-bottom: 4px;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.tr-numbers-part > .tr-link {
+  margin-top: 12px;
+}
+
+.tr-numbers-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.tr-numbers-title h2 {
+  margin: 0;
+}
+
+/* A wide table scrolls inside its own area. */
+.tr-count-table {
+  overflow-x: auto;
+}
+
+.tr-count-table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  line-height: 22px;
+}
+
+.tr-count-table :is(th, td) {
+  padding: 9px 12px 9px 0;
+  border-bottom: 1px solid var(--tr-line);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.tr-count-table :is(th, td):first-child {
+  text-align: left;
+  white-space: normal;
+}
+
+.tr-count-table th {
+  color: var(--tr-text-2);
+  font-weight: 500;
+}
+
+.tr-count-table tbody th {
+  color: inherit;
+  font-weight: 400;
+}
+
+.tr-chart {
+  display: grid;
+  grid-template: 200px 24px / auto minmax(0, 1fr);
+  column-gap: 8px;
+  /* Room for the highest number. */
+  padding-top: 24px;
+  color: var(--tr-text-3);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  line-height: 18px;
+}
+
+.tr-chart-ticks,
+.tr-chart-lines {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: space-between;
+}
+
+/* Without a height the middle of each number is at its line. */
+.tr-chart-ticks span {
+  height: 0;
+  line-height: 0;
+  text-align: right;
+}
+
+.tr-chart-plot {
+  position: relative;
+}
+
+.tr-chart-lines,
+.tr-chart-days {
+  position: absolute;
+  inset: 0;
+}
+
+.tr-chart-lines span {
+  height: 0;
+  border-top: 1px solid var(--tr-line);
+}
+
+.tr-chart-days {
+  display: flex;
+}
+
+.tr-chart-days > div {
+  display: flex;
+  flex: 1;
+  align-items: flex-end;
+  justify-content: center;
+  min-width: 0;
+}
+
+.tr-chart-days > div:focus-visible {
+  outline-offset: -1px;
+}
+
+.tr-chart-days span {
+  width: min(22px, 70%);
+  /* A small number is still something else than none. */
+  min-height: 2px;
+  border-radius: 4px 4px 0 0;
+  background: var(--tr-chart);
+}
+
+.tr-chart :is(.tr-chart-most, .tr-chart-tip, .tr-chart-dates span) {
+  position: absolute;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.tr-chart-most {
+  padding: 0 2px 2px;
+  /* A line behind the number does not go through it. */
+  background: var(--tr-surface);
+  color: var(--tr-text-1);
+}
+
+.tr-chart-tip {
+  z-index: 1;
+  top: -24px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: var(--tr-snack);
+  color: var(--tr-on-snack);
+}
+
+.tr-chart-dates {
+  position: relative;
+  grid-column: 2;
+}
+
+.tr-chart-dates span {
+  top: 6px;
+}
+
+.tr-meanings {
+  display: grid;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.tr-meanings dt {
+  font-weight: 500;
+}
+
+.tr-meanings dd {
+  color: var(--tr-text-2);
+}
+
+@media (max-width: 560px) {
+  .tr-statistics > :is(.tr-numbers, .tr-numbers-total, .tr-numbers-part) {
+    margin-right: 16px;
+    margin-left: 16px;
+  }
+}
+
+/* Forced colors remove every background, and a bar has nothing else. */
+@media (forced-colors: active) {
+  .tr-chart-days span {
+    background: CanvasText;
+    forced-color-adjust: none;
+  }
+
+  .tr-chart-tip {
+    border: 1px solid CanvasText;
+  }
+}

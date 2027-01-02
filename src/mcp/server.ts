@@ -22,9 +22,9 @@ export function createTheRssMcpServer(repository: ResearchRepository): McpServer
   server.registerTool(
     'list_today_items',
     {
-      title: 'List TheRSS daily discovery items',
+      title: 'List the old Today inbox of TheRSS',
       description:
-        'Lists ranked arXiv papers and GitHub repositories from the local TheRSS inbox. Read-only.',
+        'Lists historical data of the old Today inbox of TheRSS. New versions add nothing to it. This is not the new daily report. Read-only.',
       inputSchema: {
         source: z.enum(['arxiv', 'github']).optional(),
         limit: z.number().int().min(1).max(100).default(20)

@@ -2,7 +2,10 @@
 
 ## Product identity
 
-TheRSS is a single-user, local-first academic discovery desktop application. Its primary workflow is user-initiated Discover search across configured research sources, with inspectable search plans, typed provenance, independent source outcomes, and explicitly saved results. `PRODUCT.md` owns the current capabilities, navigation, and source scope.
+TheRSS is a single-user, local-first academic discovery desktop application. Its primary workflow is user-initiated Discover search across configured research sources, with inspectable search plans, typed provenance, independent source outcomes, and explicitly saved results. `PRODUCT.md` owns the current capabilities, navigation, and source scope, and
+[ADR 0014](docs/decisions/0014-single-web-interface.md) owns the interface decision. The
+application has one interface, the unified React interface. Do not add a second one or a switch between
+interfaces.
 
 The app is not a generic news reader, an autonomous research author, or a replacement for Zotero, Obsidian, Codex, or Claude Code.
 
@@ -25,6 +28,7 @@ architectural change is worse.
 
 5. `PRODUCT.md`
 6. `GOALS.md` — current objective and stop condition
+   (for unified interface work, also `docs/UNIFIED_UI_SPEC.md` and the active milestone contract)
 
 **Before architectural, storage, adapter, or security work:**
 
@@ -89,11 +93,18 @@ architectural change is worse.
   product or engineering authority.
 - For any TheRSS UI audit, interaction, feedback, redesign, visual-polish, layout, motion, or
   accessibility-visible task, first read `skills/therss-ui-improvement/SKILL.md` and its routed
-  references. The project adaptation distinguishes native AppKit from the Web fallback.
+  references.
+- Interface work follows `docs/UNIFIED_UI_SPEC.md` and ADR 0014. Do not bring back code, styles or native
+  modules of the interfaces that version 0.7.0 removed; `scripts/old-interfaces.mjs` finds them.
 - Repository product/evidence/security contracts, the accepted change contract, tests, and current
   rendered behavior override upstream aesthetic defaults and hard bans.
 - Do not import an upstream design system, styling framework, animation library, font, icon family,
   generated image, synthetic metric, or marketing pattern without an explicit reviewed scope.
+- Reviewed scope for the unified interface (the user, 2026-12-27): the bundled `App UI Sans` font,
+  individual Material Symbols SVG files, the letter-r product icon, and project-owned CSS variables
+  and components. Their versions, checksums and licenses are in
+  `docs/audits/2026-12-27-unified-ui/M1_CONTRACT.md`. This does not approve a component library, an
+  icon font, network-loaded fonts or any other visual dependency.
 - Reuse existing user decisions and accepted scope. Reopen a taste decision only
   when the proposal changes that scope or an unresolved product policy. Complete
   independent authorized work and prepare the decision-dependent change for

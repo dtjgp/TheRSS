@@ -81,10 +81,42 @@ pass, but findings and resolutions must be recorded.
 - Record user/data impact and rollback requirements.
 - Use a short blameless incident note for data loss, security exposure, broken updates, or repeated source failures.
 
-## Complete AppKit verification
+## Interface verification
 
-The default macOS26+ interface is governed by ADR 0011. `npm run test:appkit` enforces four-dimensional coverage for its TypeScript controllers and window boundary. `npm run smoke:appkit` runs real AppKit controls in disposable profiles and requires native screenshots by default. Existing Playwright DOM suites explicitly select `THERSS_UI=web` and cannot certify the native route.
+ADR 0014 governs the interface. Its component tests run in Vitest, and its Playwright suites start the
+application with synthetic reports and disposable data. New code must meet the 80% coverage limits.
 
-CI sets `THERSS_NATIVE_SCREENSHOTS=0` for native behavior checks only; its result records `screenshots: false`. Local release acceptance separately requires current WindowServer captures and visual review. `npm run smoke:package` verifies both compatibility preload and the packaged default AppKit workflows. Each `smoke-native-appkit.mjs` workflow group has a 120 s limit (`THERSS_NATIVE_STEP_TIMEOUT_MS` overrides it). At the limit the group fails with its name, and the evidence directory receives `timeout.json` (pending main-process calls, stderr tail, window state when available) and `timeout-main-sample.txt` (a `sample` stack of the main process); failure capture, dialog cleanup and `application.close` are also bounded, and the app process is stopped if it does not close. Never use fixture analysis/promotion receipts as evidence of a live source/model/vault operation.
+A desktop test needs `THERSS_E2E_FIXTURES=1` and its own `--user-data-dir` below the temporary folder of the
+system. An incomplete start is refused. A start from the source without marks shows only a notice page; use
+`npm run trial:unified` during development.
 
-GitHub macOS runners have no trackpad, so they show legacy scroll bars, which take width from the content. To check that layout locally, set `THERSS_NATIVE_LEGACY_SCROLLERS=1` for `smoke-native-appkit.mjs` or `smoke-appkit-controls.mjs`. The option passes `-AppleShowScrollBars Always` to the app process only and does not change the system setting. Each result records `legacyScrollers`.
+Text checks: `copy/chinese.test.ts` reads the components and the Chinese texts, the types make both languages
+complete, and `e2e/unified-language-*.spec.ts` looks for the other language in the window.
+
+Automated tests do not replace manual keyboard, Chinese input and VoiceOver acceptance. Never use fixture
+analysis or promotion receipts as evidence of a live source, model or vault operation.
+
+### Earlier interfaces
+
+Version 0.7.0 removed the earlier interfaces. `scripts/old-interfaces.mjs` has the fixed list of their files,
+names and contents. `npm run check` applies it to the source, including files that Git does not track, and
+`node scripts/check-package.mjs --old-interfaces` applies it to the packages. An exception needs a path, a
+name, a purpose and a count. The list cannot find a page that was rewritten, so a review of a new entry point
+or page load must look for one.
+
+### Checks that show windows
+
+On a local Mac, Playwright tests keep their windows off the screen and do not take the focus
+(`scripts/quiet-tests.mjs`). `smoke:package`, `smoke:credentials` and `smoke:test-package` show windows, show
+system messages or need the real focus. By default they refuse to run and end with exit code 3. Run them with
+`THERSS_TEST_WINDOWS=visible`, and only at a time that the user has agreed to. Only `CI=true` and `CI=1` count
+as CI. A quiet run refuses `ELECTRON_OVERRIDE_DIST_PATH`, `THERSS_E2E_EXECUTABLE` and every application that is
+not the Electron of the repository.
+
+`npm run smoke:package` starts the default package of this build, also with the values that selected an earlier
+interface, and the same page must appear each time. It uses test marks and a disposable data folder, so it
+does not prove a normal start. `scripts/run-visible-checks.mjs` runs the visible checks of the packages in one
+run and stops at the first required failure.
+
+`npx playwright test -c playwright.measure.config.ts` measures the start, the opening of the library and the
+search with synthetic data. Build first. It is not a part of the release gate.

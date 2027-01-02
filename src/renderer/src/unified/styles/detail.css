@@ -1,0 +1,387 @@
+/* The tabs “relations”, “notes” and “analysis” of a paper, and its plain text. */
+
+.tr-secondary {
+  color: var(--tr-text-3);
+  font-size: 13px;
+}
+
+p.tr-secondary {
+  margin-top: 12px;
+}
+
+.tr-field-error {
+  margin-top: 8px;
+  color: var(--tr-error);
+  font-size: 13px;
+}
+
+/* In a tab the message stands in the text and not at the edge of a list. */
+/* A name or a text of a source can be one very long word. */
+.tr-article [role='tabpanel'] {
+  overflow-wrap: anywhere;
+}
+
+/* What arXiv can add to a paper without an abstract, and what it answered. */
+.tr-paper-info {
+  margin-top: 12px;
+}
+
+.tr-paper-info .tr-button {
+  margin-top: 8px;
+}
+
+section.tr-paper-info {
+  margin: 0 0 24px;
+}
+
+.tr-article [role='tabpanel'] .tr-notice {
+  margin-top: 12px;
+  padding: 0;
+  border-top: 0;
+}
+
+.tr-article [role='tabpanel'] .tr-loading p {
+  padding: 8px 0;
+}
+
+/* Rows with an icon, a text and actions. */
+.tr-lines {
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tr-lines > li {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 12px 8px;
+  border-bottom: 1px solid var(--tr-line);
+}
+
+.tr-lines > li > .tr-icon {
+  margin-top: 2px;
+  color: var(--tr-text-3);
+}
+
+.tr-lines > li > div,
+.tr-line-choice {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.tr-lines small {
+  display: block;
+  color: var(--tr-text-3);
+  font-size: 13px;
+}
+
+/* Icon buttons are higher than one line of text. */
+.tr-lines > li > .tr-icon-button {
+  margin: -6px 0;
+}
+
+.tr-lines > li > .tr-icon-button + .tr-icon-button {
+  margin-left: -10px;
+}
+
+.tr-lines > li > .tr-link {
+  flex: none;
+}
+
+.tr-lines > .tr-line--selected {
+  background: var(--tr-field);
+}
+
+.tr-line-choice {
+  padding: 0;
+  text-align: left;
+}
+
+.tr-graph-box {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--tr-line);
+  border-radius: 12px;
+}
+
+/* It keeps the size that the whole graph has at first; a larger graph scrolls inside. */
+.tr-graph-scroll {
+  display: grid;
+  grid-template: 100% / 100%;
+  aspect-ratio: 700 / 330;
+  overflow: auto;
+}
+
+.tr-graph {
+  display: block;
+  height: auto;
+  margin: auto;
+}
+
+.tr-graph rect {
+  fill: var(--tr-surface);
+  stroke: var(--tr-border);
+}
+
+.tr-graph text {
+  fill: var(--tr-text-1);
+  font-size: 13px;
+  text-anchor: middle;
+}
+
+.tr-graph .tr-graph-kind {
+  fill: var(--tr-text-3);
+  font-size: 11px;
+}
+
+.tr-graph-node {
+  cursor: pointer;
+}
+
+.tr-graph-node:hover rect {
+  fill: var(--tr-field);
+}
+
+.tr-graph .tr-graph-paper rect,
+.tr-graph .tr-graph-node--selected rect {
+  fill: var(--tr-sel);
+  stroke: var(--tr-sel);
+}
+
+.tr-graph .tr-graph-paper text {
+  font-weight: 500;
+}
+
+.tr-graph .tr-graph-paper text,
+.tr-graph .tr-graph-node--selected text {
+  fill: var(--tr-on-sel);
+}
+
+.tr-graph-edge {
+  fill: none;
+  stroke: var(--tr-border);
+  stroke-width: 1.5;
+}
+
+.tr-graph-edge--selected {
+  stroke: var(--tr-accent);
+  stroke-width: 2;
+}
+
+.tr-graph-zoom {
+  position: absolute;
+  top: 8px;
+  /* Beside the scroll bar of a larger graph. */
+  right: 24px;
+  display: flex;
+  border-radius: 18px;
+  background: var(--tr-surface);
+}
+
+.tr-graph-more {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 0 14px 10px;
+  color: var(--tr-text-3);
+  font-size: 13px;
+}
+
+.tr-text-area {
+  display: block;
+  width: 100%;
+  min-height: 88px;
+  padding: 12px 14px;
+  border: 1px solid var(--tr-border);
+  border-radius: 8px;
+  background: none;
+  line-height: 1.6;
+  resize: vertical;
+}
+
+.tr-text-area:focus {
+  outline: 2px solid var(--tr-accent);
+  outline-offset: -1px;
+}
+
+.tr-text-area:disabled {
+  opacity: 0.6;
+  resize: none;
+}
+
+.tr-text-area::placeholder {
+  color: var(--tr-text-3);
+}
+
+.tr-notice + .tr-note-editor {
+  margin-top: 12px;
+}
+
+.tr-note-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0 18px;
+}
+
+.tr-lines .tr-note-controls {
+  margin-bottom: 0;
+}
+
+/*
+ * Close under the buttons, or above them when the window ends there. The words are never out of sight
+ * beside a button in sight, and no button moves for them. Without words it takes no place.
+ */
+.tr-note-saving {
+  margin: 0;
+}
+
+.tr-note-editor {
+  anchor-scope: --tr-note-controls;
+}
+
+.tr-note-controls {
+  anchor-name: --tr-note-controls;
+}
+
+.tr-note-saving:not(:empty) {
+  position: fixed;
+  position-anchor: --tr-note-controls;
+  position-area: bottom span-left;
+  position-try-fallbacks: --tr-above-controls;
+  position-visibility: anchors-visible;
+  max-width: anchor-size(width);
+  margin: 4px 0;
+  padding-left: 6px;
+  background: var(--tr-surface);
+  text-align: end;
+}
+
+/* On the lower line of the text field. Its corner stays visible. */
+@position-try --tr-above-controls {
+  position-area: top span-left;
+  margin-right: 18px;
+}
+
+/* Their place under the buttons, so that they cover nothing there. */
+.tr-note-controls:has(+ .tr-note-saving:not(:empty)) {
+  margin-bottom: calc(18px + 1lh);
+}
+
+.tr-lines .tr-note-controls:has(+ .tr-note-saving:not(:empty)) {
+  margin-bottom: calc(4px + 1lh);
+}
+
+.tr-note-controls .tr-spacer {
+  flex: 1;
+}
+
+.tr-note-categories {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* A running edit takes the whole row. */
+.tr-lines > li > .tr-note-editor {
+  flex: 1;
+}
+
+.tr-analysis-start {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.tr-button[aria-disabled='true'] {
+  opacity: 0.4;
+  cursor: default;
+  transition: opacity 0s 0.25s;
+}
+
+.tr-button[aria-disabled='true']:hover {
+  filter: none;
+}
+
+.tr-analysis-state {
+  margin-bottom: 18px;
+}
+
+.tr-analysis-history > .tr-button {
+  margin-top: 12px;
+}
+
+.tr-analysis-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+}
+
+/* Beside a mark the line is as wide as its text. */
+.tr-analysis-line .tr-line-choice {
+  flex: 0 1 auto;
+}
+
+.tr-analysis-mark {
+  color: var(--tr-text-3);
+  font-size: 13px;
+}
+
+.tr-lines .tr-reading {
+  margin-top: 12px;
+}
+
+/* The text is inside a list, but its own lists are not inner ones. */
+.tr-lines .tr-reading ul {
+  list-style-type: disc;
+}
+
+.tr-lines .tr-disclosure {
+  margin-top: 18px;
+}
+
+.tr-plain-text-actions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 14px;
+}
+
+.tr-plain-text {
+  font: inherit;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+@media (forced-colors: active) {
+  .tr-graph-node--selected rect {
+    stroke: Highlight;
+    stroke-width: 3;
+  }
+}
+
+/* How an action of the user ended, in the information line of the reader. */
+.tr-info-text {
+  color: var(--tr-text-1);
+}
+
+.tr-update-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 18px;
+}
+
+/* A project in the line below the title can have a long name. */
+.tr-article-meta .tr-link {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-align: start;
+}

@@ -59,6 +59,10 @@ describe('TheRSS MCP server', () => {
       'get_analysis_context'
     ])
     expect(tools.tools.every((tool) => tool.annotations?.readOnlyHint === true)).toBe(true)
+    expect(tools.tools[0]?.title).toBe('List the old Today inbox of TheRSS')
+    expect(tools.tools[0]?.description).toBe(
+      'Lists historical data of the old Today inbox of TheRSS. New versions add nothing to it. This is not the new daily report. Read-only.'
+    )
     await client.close()
     await server.close()
     repository.close()

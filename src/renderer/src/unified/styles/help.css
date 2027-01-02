@@ -1,0 +1,80 @@
+.tr-help {
+  display: grid;
+  gap: 24px;
+  color: var(--tr-text-2);
+}
+
+.tr-help section {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.tr-help h3 {
+  color: var(--tr-text-1);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.tr-help :is(ul, ol) {
+  display: grid;
+  gap: 4px;
+  padding-left: 18px;
+}
+
+.tr-help dl {
+  display: grid;
+  gap: 4px 24px;
+}
+
+.tr-help dl[data-kind='keys'] {
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+}
+
+.tr-help dl > div {
+  display: flex;
+  gap: 12px;
+}
+
+.tr-help dt {
+  flex: none;
+  width: 56px;
+  color: var(--tr-text-1);
+}
+
+/* The names of the pages are longer in English. */
+.tr-help dl[data-kind='names'] dt:lang(en) {
+  width: 72px;
+}
+
+.tr-help dl[data-kind='tools'] > div {
+  flex-wrap: wrap;
+  gap: 0 12px;
+}
+
+.tr-help dl[data-kind='tools'] dt {
+  width: 176px;
+}
+
+.tr-help dd {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.tr-help dl[data-kind='keys'] dd {
+  flex-basis: 0;
+}
+
+.tr-help :is(code, dl[data-kind='tools'] dt) {
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  font-size: 13px;
+}
+
+.tr-help code {
+  display: block;
+  margin-top: 4px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--tr-field);
+  color: var(--tr-text-1);
+}

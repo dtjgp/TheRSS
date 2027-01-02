@@ -1,0 +1,12 @@
+{
+  "source": {
+    "path": "assets/brand/therss-icon-r.svg",
+    "sha256": "ce6653e82fa60d4a0fb163413d68bcf10a52c0f17ab9db4b7d609fca860f96cb"
+  },
+  "icon": {
+    "path": "build/icon.png",
+    "sha256": "3e02537d3845a7c0f16c79359a149d53f6188d7d7c70e43364120902cd292b40",
+    "size": 1024
+  },
+  "canvasMargin": 100
+}

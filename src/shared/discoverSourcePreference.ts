@@ -29,12 +29,3 @@ export function orderedDiscoverSources(sources: Iterable<string>): DiscoverSourc
   const wanted = new Set(sources)
   return DISCOVER_SOURCE_IDS.filter((source) => wanted.has(source))
 }
-
-export function sameDiscoverSources(
-  left: Iterable<DiscoverSource>,
-  right: Iterable<DiscoverSource>
-): boolean {
-  const a = new Set(left),
-    b = new Set(right)
-  return a.size === b.size && [...a].every((source) => b.has(source))
-}

@@ -1,6 +1,7 @@
 /** Verify safeStorage in the real application identity with disposable app data. */
+import './visible-tests-only.mjs'
 import assert from 'node:assert/strict'
-import { mkdtemp } from 'node:fs/promises'
+import { mkdir, mkdtemp, realpath } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -8,7 +9,10 @@ import process from 'node:process'
 import { _electron as electron } from '@playwright/test'
 
 const project = resolve(dirname(fileURLToPath(import.meta.url)), '..')
-const profile = await mkdtemp(join(tmpdir(), 'therss-credential-smoke-'))
+// The names that `libraryAccess.ts` accepts for a desktop test.
+const folder = await realpath(await mkdtemp(join(tmpdir(), 'therss-unified-e2e-')))
+const profile = join(folder, 'profile')
+await mkdir(profile, { mode: 0o700 })
 const application = await electron.launch({
   args: [`--user-data-dir=${profile}`, project],
   env: { ...process.env, THERSS_E2E_FIXTURES: '1' },

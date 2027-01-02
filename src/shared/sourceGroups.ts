@@ -34,7 +34,3 @@ export const SOURCE_GROUPS: readonly SourceGroup[] = [
   },
   { id: 'business', title: 'Business & policy', sources: ['folo:84', 'folo:253', 'folo:177'] }
 ]
-
-export function sourceGroup(source: DiscoverySource | null): SourceGroup | undefined {
-  return SOURCE_GROUPS.find((group) => group.sources.some((id) => id === source))
-}
