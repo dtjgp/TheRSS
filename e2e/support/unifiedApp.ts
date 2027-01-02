@@ -61,7 +61,11 @@ export async function giveStartSize(
     }
     const whenShown = (window: Electron.BrowserWindow) => {
       if (window.isVisible()) enlarge(window)
-      else window.once('show', () => enlarge(window))
+      else {
+        // A test can have chosen a size before the window is shown. That one stays.
+        const first = String(window.getSize())
+        window.once('show', () => String(window.getSize()) === first && enlarge(window))
+      }
     }
     const [window] = BrowserWindow.getAllWindows()
     if (window) whenShown(window)

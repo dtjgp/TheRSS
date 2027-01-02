@@ -27,6 +27,7 @@ import {
 } from '../../src/core/storage/readerStateStore'
 import type { TrialControl } from '../../src/main/trial/control'
 import { seedOnce } from '../../src/main/trial/seed'
+import { closeRecorded, recordingStuck } from './stuck'
 import { CLOCK, giveStartSize, loadedWindow, readyForKeys } from './unifiedApp'
 
 /** Starts the unified interface with the simulated services of an isolated trial. */
@@ -175,9 +176,9 @@ export async function withTrial(
     if (!library) leaveLibraryEmpty(trial)
     const open = await startTrial(trial)
     try {
-      await run(open)
+      await recordingStuck(open.application, open.page, () => run(open))
     } finally {
-      await open.application.close()
+      await closeRecorded(open.application, open.page)
     }
   } finally {
     await rm(trial.base, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })

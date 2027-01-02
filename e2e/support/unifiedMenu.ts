@@ -14,31 +14,63 @@ export const menuCommand = async (application: ElectronApplication, label: strin
     item.click({}, window, window.webContents)
     return item.label === '撤销' || item.label === 'Undo'
   }, label)
+  if (!isUndo) return
+  // Only with `inBothOrders`: the late text undo is sent after the page has the command.
+  await application.evaluate(() => (globalThis as LateUndo).therssLateUndo)
   // Nothing says when the text undo is done, also when it changes nothing.
-  if (isUndo) await new Promise((resolve) => setTimeout(resolve, 2 * TEXT_UNDO_DELAY))
+  await new Promise((resolve) => setTimeout(resolve, TEXT_UNDO_MS))
 }
 
 /**
  * “撤销” undoes text and sends a command. The system does not promise which one the page gets
- * first, so these tests also run with a late text undo.
+ * first, so these tests also run with a text undo that waits until the page has the command.
  */
-const TEXT_UNDO_DELAY = 80
+const TEXT_UNDO_MS = 160
+interface LateUndo {
+  therssLateUndo?: Promise<void>
+}
+interface SeenCommands {
+  therssUndoCommand?: () => Promise<void>
+}
 export function inBothOrders(title: string, run: (open: OpenTrial) => Promise<void>): void {
   test(title, () => withTrial(run))
   test(`${title}（命令先到）`, () =>
     withTrial(async (open) => {
-      await open.application.evaluate(({ BrowserWindow }, delay) => {
-        const { webContents } = BrowserWindow.getAllWindows()[0]!
-        const undo = webContents.undo.bind(webContents)
-        webContents.undo = () => void setTimeout(undo, delay)
-      }, TEXT_UNDO_DELAY)
       const arrived = await open.page.evaluateHandle(() => {
         const list: string[] = []
-        window.therss!.onAppCommand((command) => command === 'undo' && list.push('command'))
+        // One command for each text undo, also when it arrives before somebody waits for it.
+        let unused = 0
+        let waiting: (() => void)[] = []
+        const give = () => {
+          while (unused > 0 && waiting.length > 0) {
+            unused -= 1
+            waiting.shift()!()
+          }
+        }
+        ;(window as SeenCommands).therssUndoCommand = () =>
+          new Promise((done) => {
+            waiting = [...waiting, done]
+            give()
+          })
+        window.therss!.onAppCommand((command) => {
+          if (command !== 'undo') return
+          list.push('command')
+          unused += 1
+          give()
+        })
         const onText = ({ inputType }: InputEvent) =>
           inputType === 'historyUndo' && list.push('text')
         window.addEventListener('beforeinput', onText, true)
         return list
+      })
+      await open.application.evaluate(({ BrowserWindow }) => {
+        const { webContents } = BrowserWindow.getAllWindows()[0]!
+        const undo = webContents.undo.bind(webContents)
+        webContents.undo = () => {
+          ;(globalThis as LateUndo).therssLateUndo = webContents
+            .executeJavaScript('window.therssUndoCommand()')
+            .then(undo)
+        }
       })
       await run(open)
       const order = await arrived.jsonValue()

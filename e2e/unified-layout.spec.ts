@@ -172,18 +172,23 @@ test('日期条始终与标题在同一行，没有显示的日期都在菜单�
           return {
             oneLine: box.top < title.bottom && box.left >= title.right,
             inside: box.right <= list.right,
-            shown: element.querySelectorAll('.tr-day').length
+            shown: element.querySelectorAll('.tr-day').length,
+            more: element.querySelectorAll('button[aria-label="更多日期"]').length
           }
         })
       const total = Object.keys(reports).length ? 8 : 4
       const check = async () => {
-        await expect.poll(strip).toMatchObject({ oneLine: true, inside: true })
-        const { shown } = await strip()
+        // All from one moment: the number of days can still change after a change of the size.
+        let shown = 0
+        await expect
+          .poll(async () => {
+            const now = await strip()
+            ;({ shown } = now)
+            return { ...now, hasRightMore: now.more === (now.shown < total ? 1 : 0) }
+          })
+          .toMatchObject({ oneLine: true, inside: true, hasRightMore: true })
         expect(shown).toBeGreaterThan(0)
         await expect(days.locator('.tr-day[aria-pressed="true"]')).toHaveCount(1)
-        await expect(days.getByRole('button', { name: '更多日期' })).toHaveCount(
-          shown < total ? 1 : 0
-        )
         return shown
       }
       const alone = await check()

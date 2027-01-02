@@ -2,7 +2,12 @@ import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import { createSyntheticReaderSources } from '../scripts/synthetic-reader-reports.mjs'
-import { launchDesktop, readyForKeys, withTemporaryDirectory } from './support/unifiedApp'
+import {
+  giveStartSize,
+  launchDesktop,
+  readyForKeys,
+  withTemporaryDirectory
+} from './support/unifiedApp'
 import { resizeTo, unified, withReading } from './support/unifiedReading'
 import {
   button,
@@ -104,6 +109,38 @@ test('N2 关闭窗口后重新打开，恢复大小和位置，并留在屏幕�
       application = await launchDesktop(profile, 'unified')
       await readyForKeys(await application.firstWindow())
       expect(await boundsOf(application)).toEqual(fitted)
+    } finally {
+      await application.close()
+    }
+  })
+})
+
+test('小屏幕上的第一个窗口得到通常的大小；测试已经改过的大小不变', async () => {
+  await withTemporaryDirectory(async (directory) => {
+    const application = await launchDesktop(join(directory, 'profile'), 'unified')
+    try {
+      await readyForKeys(await application.firstWindow())
+      // As on a small screen, and before the window is shown.
+      const show = async (chosen: number | null) => {
+        await application.evaluate(({ BrowserWindow }) => {
+          const window = BrowserWindow.getAllWindows()[0]!
+          window.hide()
+          window.setSize(1024, 700)
+        })
+        await giveStartSize(application)
+        return application.evaluate(({ BrowserWindow }, width) => {
+          const window = BrowserWindow.getAllWindows()[0]!
+          if (width !== null) window.setSize(width, 640)
+          window.show()
+          return window.getSize()[0]
+        }, chosen)
+      }
+      await show(null)
+      await expect.poll(async () => (await boundsOf(application)).width).toBe(1360)
+      await show(860)
+      // A late change would come with the message that the window is shown.
+      await application.evaluate(() => new Promise((done) => setTimeout(done, 300)))
+      expect((await boundsOf(application)).width).toBe(860)
     } finally {
       await application.close()
     }
