@@ -58,7 +58,10 @@ jobs:
       - run: npm run build
 
       - name: Electron end-to-end flow
-        run: npx playwright test
+        # TEMPORARY, for pull request 121: the third reporter writes the failed tests also as notices.
+        run: npx playwright test --reporter=list,html,./scripts/window-notices.mjs
+        env:
+          PLAYWRIGHT_HTML_OPEN: never
 
       - name: Package unsigned macOS build
         # Builds again into an empty folder, so that no file of the window tests is packaged.
@@ -81,14 +84,10 @@ jobs:
             test-results
           retention-days: 14
 
-  # TEMPORARY, for pull request 121, and removed before the merge: finds out where a window test
-  # stops. It is no required check.
-  window-diagnosis:
+  # TEMPORARY, for pull request 121, and removed before the merge. These two jobs are no required
+  # checks. This one says early whether the windows have the size that the tests expect.
+  window-size:
     if: github.head_ref == 'dtjgp/unified-interface-0.7.0'
-    strategy:
-      fail-fast: false
-      matrix:
-        mode: [alone, after]
     runs-on: macos-latest
     timeout-minutes: 20
     permissions:
@@ -101,13 +100,44 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
-      - run: node scripts/window-diagnosis.mjs ${{ matrix.mode }} 13
+      - run: >-
+          npx playwright test --reporter=list,./scripts/window-notices.mjs
+          e2e/unified-window.spec.ts e2e/unified-library.spec.ts e2e/unified-layout.spec.ts
+
+  # Finds out where a window test stops: the complete window tests as in `desktop`, with the 24-hour
+  # argument of the tests and without it.
+  window-diagnosis:
+    if: github.head_ref == 'dtjgp/unified-interface-0.7.0'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - clock: 24-hour-argument
+            system: ''
+          - clock: system-clock
+            system: '1'
+    name: window-diagnosis (${{ matrix.clock }})
+    runs-on: macos-latest
+    timeout-minutes: 75
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npx playwright test --reporter=list,./scripts/window-notices.mjs
+        env:
+          THERSS_E2E_SYSTEM_CLOCK: ${{ matrix.system }}
       - name: Upload the records
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: window-diagnosis-${{ matrix.mode }}
+          name: window-diagnosis-${{ matrix.clock }}
           path: |
-            test-results/diagnosis/*/summary.md
-            test-results/diagnosis/**/stuck/**
+            test-results/compatibility/**/stuck/**
+            test-results/compatibility/unified-m4-flow*/**
           retention-days: 14
