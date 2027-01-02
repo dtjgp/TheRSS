@@ -62,9 +62,23 @@ export async function giveStartSize(
     const whenShown = (window: Electron.BrowserWindow) => {
       if (window.isVisible()) enlarge(window)
       else {
-        // A test can have chosen a size before the window is shown. That one stays.
-        const first = String(window.getSize())
-        window.once('show', () => String(window.getSize()) === first && enlarge(window))
+        // A test can choose a size before the window is shown. That one stays. A comparison of the
+        // sizes does not tell this: on a small screen, macOS changes the size itself at this moment.
+        let isChosen = false
+        const names = ['setSize', 'setBounds'] as const
+        for (const name of names) {
+          const change = window[name].bind(window) as (...args: unknown[]) => void
+          Object.assign(window, {
+            [name]: (...args: unknown[]) => {
+              isChosen = true
+              change(...args)
+            }
+          })
+        }
+        window.once('show', () => {
+          for (const name of names) Reflect.deleteProperty(window, name)
+          if (!isChosen) enlarge(window)
+        })
       }
     }
     const [window] = BrowserWindow.getAllWindows()
@@ -78,7 +92,7 @@ export async function giveStartSize(
  * build server has a clock of 12 hours. `unified-checklist.spec.ts` tests both.
  */
 export const CLOCK: readonly string[] =
-  // Temporary, for `window-diagnosis.mjs`.
+  // Temporary, for the job `window-diagnosis`.
   env.THERSS_E2E_SYSTEM_CLOCK === '1' ? [] : ['-AppleICUForce24HourTime', 'YES']
 
 /**

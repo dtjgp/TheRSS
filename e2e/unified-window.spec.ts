@@ -122,15 +122,21 @@ test('小屏幕上的第一个窗口得到通常的大小；测试已经改过�
       await readyForKeys(await application.firstWindow())
       // As on a small screen, and before the window is shown.
       const show = async (chosen: number | null) => {
-        await application.evaluate(({ BrowserWindow }) => {
+        await application.evaluate(async ({ BrowserWindow }) => {
           const window = BrowserWindow.getAllWindows()[0]!
+          // The messages come later than the calls, in their order. After this one, the message
+          // that the window was shown before cannot come anymore.
+          const isHidden = new Promise<void>((done) => window.once('hide', () => done()))
           window.hide()
+          await isHidden
           window.setSize(1024, 700)
         })
         await giveStartSize(application)
         return application.evaluate(({ BrowserWindow }, width) => {
           const window = BrowserWindow.getAllWindows()[0]!
           if (width !== null) window.setSize(width, 640)
+          // What macOS does when it shows a window on a small screen: no call of the test.
+          else BrowserWindow.prototype.setSize.call(window, 1024, 690)
           window.show()
           return window.getSize()[0]
         }, chosen)
