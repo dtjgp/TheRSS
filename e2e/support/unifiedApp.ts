@@ -77,7 +77,9 @@ export async function giveStartSize(
  * The clock of 24 hours, which the tests expect. The application follows the setting of macOS, and a
  * build server has a clock of 12 hours. `unified-checklist.spec.ts` tests both.
  */
-export const CLOCK = ['-AppleICUForce24HourTime', 'YES'] as const
+export const CLOCK: readonly string[] =
+  // Temporary, for `window-diagnosis.mjs`.
+  env.THERSS_E2E_SYSTEM_CLOCK === '1' ? [] : ['-AppleICUForce24HourTime', 'YES']
 
 /**
  * Starts the built application on a disposable profile. The profile exists before the start, because

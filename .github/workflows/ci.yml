@@ -80,3 +80,34 @@ jobs:
             playwright-report
             test-results
           retention-days: 14
+
+  # TEMPORARY, for pull request 121, and removed before the merge: finds out where a window test
+  # stops. It is no required check.
+  window-diagnosis:
+    if: github.head_ref == 'dtjgp/unified-interface-0.7.0'
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [alone, after]
+    runs-on: macos-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: node scripts/window-diagnosis.mjs ${{ matrix.mode }} 13
+      - name: Upload the records
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: window-diagnosis-${{ matrix.mode }}
+          path: |
+            test-results/diagnosis/*/summary.md
+            test-results/diagnosis/**/stuck/**
+          retention-days: 14
