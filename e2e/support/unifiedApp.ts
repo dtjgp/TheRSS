@@ -70,6 +70,12 @@ export async function giveStartSize(
 }
 
 /**
+ * The clock of 24 hours, which the tests expect. The application follows the setting of macOS, and a
+ * build server has a clock of 12 hours. `unified-checklist.spec.ts` tests both.
+ */
+export const CLOCK = ['-AppleICUForce24HourTime', 'YES'] as const
+
+/**
  * Starts the built application on a disposable profile. The profile exists before the start, because
  * the unified interface refuses a folder that it did not verify.
  */
@@ -80,7 +86,7 @@ export async function launchDesktop(
 ): Promise<ElectronApplication> {
   await mkdir(userDataDir, { recursive: true, mode: 0o700 })
   const application = await electron.launch({
-    args: [`--user-data-dir=${userDataDir}`, '.'],
+    args: [`--user-data-dir=${userDataDir}`, '.', ...CLOCK],
     env: isolatedEnvironment(ui, extra),
     // The page follows the appearance of the application, not a fixed light one.
     colorScheme: null

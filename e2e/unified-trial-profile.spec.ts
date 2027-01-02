@@ -423,6 +423,8 @@ for (const [name, keep, deleted] of [
         const started = await trialCommand(polluted, '--detach', '--no-build', ...flags)
         expect(started.code, started.stderr).toBe(0)
         directory = (JSON.parse(started.stdout) as { directory: string }).directory
+        // The guard has read the record by then, as in the tests above.
+        await sleep(1_100)
         // The folder stays in its place, so the application has no reason to end at once.
         if (deleted) await rm(join(directory, 'stage', 'session.json'))
         const stop = await trialCommand(polluted, '--stop', directory)

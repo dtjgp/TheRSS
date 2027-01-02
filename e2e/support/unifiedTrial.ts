@@ -27,7 +27,7 @@ import {
 } from '../../src/core/storage/readerStateStore'
 import type { TrialControl } from '../../src/main/trial/control'
 import { seedOnce } from '../../src/main/trial/seed'
-import { loadedWindow, readyForKeys, giveStartSize } from './unifiedApp'
+import { CLOCK, giveStartSize, loadedWindow, readyForKeys } from './unifiedApp'
 
 /** Starts the unified interface with the simulated services of an isolated trial. */
 
@@ -90,7 +90,7 @@ interface MainProcess {
 export async function startTrial(trial: PreparedTrial): Promise<OpenTrial> {
   const application = await electron.launch({
     executablePath: electronExecutable(),
-    args: [...trial.args],
+    args: [...trial.args, ...CLOCK],
     env: trial.env,
     colorScheme: null
   })

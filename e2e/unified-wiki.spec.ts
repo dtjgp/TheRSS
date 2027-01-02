@@ -483,7 +483,9 @@ test.describe('布局', () => {
             const edge = (selector: string) => box.querySelector(selector)!.getBoundingClientRect()
             const actions = edge('.tr-wiki-actions')
             const isBelow = actions.top >= edge('.tr-wiki-step').bottom
-            return { isBelow, gap: Math.round(box.getBoundingClientRect().bottom - actions.bottom) }
+            // In whole pixels of the screen: a scroll position cannot be between two of them.
+            const space = Math.abs(box.getBoundingClientRect().bottom - actions.bottom)
+            return { isBelow, gap: Math.floor(space * devicePixelRatio) }
           })
         ).toEqual({ isBelow: true, gap: 0 })
       }
